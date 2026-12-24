@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/database.test.js && playwright test"
+    "test": "node --test tests/database.test.js tests/pages.test.js && playwright test",
+    "build:pages": "vite build --mode pages",
+    "build:demo": "vite build --mode demo",
+    "deploy:pages": "npm run build:pages && bash scripts/publish-pages.sh"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",

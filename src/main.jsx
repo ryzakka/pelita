@@ -60,7 +60,7 @@ const label = (kind) => (kind === "log" ? "logbook" : "jadwal");
 function Brand() {
   return (
     <div className="brand">
-      <img src="/sun.svg" alt="" width="42" />
+      <img src={import.meta.env.BASE_URL + "sun.svg"} alt="" width="42" />
       PELITA
     </div>
   );
@@ -76,7 +76,15 @@ function Login() {
     setBusy(true);
     try {
       const { error, data } = signup
-        ? await cloud.auth.signUp(values)
+        ? await cloud.auth.signUp({
+            ...values,
+            options: {
+              emailRedirectTo: new URL(
+                import.meta.env.BASE_URL,
+                location.origin,
+              ).href,
+            },
+          })
         : await cloud.auth.signInWithPassword(values);
       if (error) throw error;
       if (!data.session)
@@ -725,6 +733,27 @@ function Dashboard({ email }) {
   );
 }
 
+function Demo() {
+  const [accepted, setAccepted] = useState(false);
+  if (accepted) return <Dashboard />;
+  return (
+    <main className="login">
+      <section className="card">
+        <Brand />
+        <p>Pelaporan Informasi Tugas dan Aktivitas</p>
+        <h2>Coba PELITA di perangkat ini</h2>
+        <p>
+          Supabase belum terhubung. Gunakan data contoh saja. Catatan, foto, dan
+          presensi hanya tersimpan di browser ini dan tidak akan disinkronkan ke
+          akun.
+        </p>
+        <button className="primary" onClick={() => setAccepted(true)}>
+          Coba mode lokal <ArrowRight />
+        </button>
+      </section>
+    </main>
+  );
+}
 function App() {
   const [user, setUser] = useState(undefined);
   useEffect(() => {
@@ -734,6 +763,7 @@ function App() {
     );
     return () => data.subscription.unsubscribe();
   }, []);
+  if (import.meta.env.MODE === "demo") return <Demo />;
   if (cloud && user === undefined) return <p>Memuat akun…</p>;
   if (cloud && !user) return <Login />;
   return <Dashboard key={user?.id} email={user?.email} />;

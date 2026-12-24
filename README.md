@@ -16,7 +16,7 @@ npm ci
 npm run dev
 ```
 
-Buka alamat yang ditampilkan Vite. Tanpa konfigurasi Supabase lengkap, aplikasi berjalan dalam **mode lokal** di IndexedDB. Gunakan data percobaan di perangkat pribadi. Penyimpanan terikat pada browser dan origin (termasuk port). Menghapus data situs akan menghapus catatan. Waktu lokal bergantung pada jam perangkat.
+Buka alamat yang ditampilkan Vite. Tanpa kedua variabel Supabase, aplikasi berjalan dalam **mode lokal** di IndexedDB. Gunakan data percobaan di perangkat pribadi. Penyimpanan terikat pada browser dan origin (termasuk port). Menghapus data situs akan menghapus catatan. Waktu lokal bergantung pada jam perangkat.
 
 ## Mengaktifkan Supabase
 
@@ -37,3 +37,14 @@ npm run preview
 ```
 
 Jika Chromium sudah tersedia di Linux, lewati instalasi browser dan jalankan `CHROMIUM_PATH=/usr/bin/chromium npm test`. Pengujian menggunakan PostgreSQL lokal (PGlite) dengan simulasi identitas Supabase dan Playwright dalam mode lokal pada port 5181. Pengujian tidak menyentuh proyek Supabase daring. Hasil build statis tersedia dalam direktori `dist/`.
+
+## GitHub Pages
+
+Alamat PELITA adalah [ryzakka.github.io/pelita](https://ryzakka.github.io/pelita/). GitHub Pages menyajikan direktori utama cabang `gh-pages`. Push kode sumber ke `main` saja tidak memperbarui situs.
+
+- Untuk demo perangkat tanpa Supabase, jalankan `npm run build:demo` lalu `npm run preview -- --mode demo`. Demo meminta persetujuan sebelum memakai penyimpanan lokal.
+- Untuk versi akun, ikuti langkah Supabase di atas. Tambahkan `https://ryzakka.github.io/pelita/` ke **Authentication → URL Configuration → Redirect URLs**. Pertahankan URL lain yang masih dipakai. Gunakan publishable key berawalan `sb_publishable_`.
+- Jalankan `npm run build:pages` lalu `npm run preview -- --mode pages` untuk menguji hasil build di jalur `/pelita/`. Build ini berhenti jika konfigurasi tidak lengkap.
+- Dari checkout bersih dengan akses tulis ke origin, jalankan `npm run deploy:pages` (memerlukan Bash dan Git). Perintah ini membuat build versi akun dan mengirim isi `dist/` ke cabang `gh-pages` yang sudah ada. Periksa status **pages build and deployment** di GitHub Actions sebelum menguji URL di HP.
+
+Pengujian GitHub Pages dalam `npm test` memakai respons tiruan untuk memeriksa halaman daftar akun dan URL konfirmasi. Uji koneksi ke proyek asli secara terpisah.
