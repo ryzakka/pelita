@@ -1,0 +1,79 @@
+import { test, expect } from "@playwright/test";
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(button(page, "Tambah logbook")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("logbook dengan foto tersimpan, bisa diedit dan dihapus", async ({
+  page,
+}) => {
+  await button(page, "Tambah logbook").click();
+  await page.getByLabel("Judul kegiatan").fill("Pengujian PELITA");
+  await page.getByLabel("Rincian kegiatan").fill("Memeriksa tampilan ponsel");
+  const png = await page.locator(".hero").screenshot();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name: "bukti.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByAltText("Dokumentasi kegiatan")).toBeVisible();
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Pengujian PELITA")).toBeVisible();
+  await page.reload();
+  await button(page, "Logbook").click();
+  await page.getByText("Pengujian PELITA").click();
+  await expect(page.getByAltText("Dokumentasi kegiatan")).toHaveAttribute(
+    "src",
+    /^data:image\/jpeg;base64,/,
+  );
+  await page.getByLabel("Judul kegiatan").fill("Tes selesai");
+  await button(page, "Simpan").click();
+  await page.getByText("Tes selesai").click();
+  await button(page, "Hapus").click();
+  await button(page, "Ya, hapus").click();
+  await expect(page.getByText("Belum ada logbook")).toBeVisible();
+});
+
+test("presensi masuk dan pulang satu kali, ada riwayat", async ({ page }) => {
+  await button(page, "Presensi masuk").click();
+  await button(page, "Batal").click();
+  for (const action of ["masuk", "pulang"]) {
+    await button(page, "Presensi " + action).click();
+    await button(page, "Konfirmasi").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Presensi tercatat");
+    await page.reload();
+  }
+  await button(page, "Presensi").click();
+  await expect(page.getByText("Presensi selesai")).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  for (const i of [1, 2])
+    await expect(page.locator("td").nth(i)).toHaveText(/^\d\d:\d\d$/);
+});
+
+test("agenda mengikuti tanggal dan perubahan jam", async ({ page }) => {
+  await button(page, "Jadwal").click();
+  await button(page, "Minggu berikutnya").click();
+  await button(page, "Tambah jadwal").click();
+  await page.getByLabel("Judul kegiatan").fill("Evaluasi");
+  await page.getByLabel("Waktu (WIB)").fill("10:45");
+  await button(page, "Simpan").click();
+  await page.getByText("Evaluasi").click();
+  await page.getByLabel("Waktu (WIB)").fill("09:15");
+  await button(page, "Simpan").click();
+  await expect(page.getByText("09:15")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Belum ada agenda hari ini")).toBeVisible();
+  await button(page, "Minggu berikutnya").click();
+  await expect(page.getByText("Evaluasi")).toBeVisible();
+  await page.getByText("Evaluasi").click();
+  await button(page, "Hapus").click();
+  await button(page, "Ya, hapus").click();
+  await expect(
+    page.getByText("Belum ada agenda", { exact: true }),
+  ).toBeVisible();
+});
