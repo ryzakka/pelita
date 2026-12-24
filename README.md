@@ -3,7 +3,7 @@
 **Pelaporan Informasi Tugas dan Aktivitas** adalah buku saku magang berbasis web, dibuat dengan React dan Vite. Antarmukanya berbahasa Indonesia dan menggunakan zona waktu WIB.
 
 - **Beranda** menampilkan status kehadiran hari ini, tiga logbook terbaru, dan agenda harian.
-- **Logbook** menyimpan tanggal, judul, rincian, dan satu foto opsional per kegiatan. Klik catatan untuk mengedit atau menghapusnya.
+- **Logbook** menyimpan tanggal, judul, rincian, dan satu foto opsional per kegiatan. Klik catatan untuk mengedit atau menghapusnya sebelum disetujui.
 - **Presensi** mencatat satu pasang masuk dan pulang per hari kalender WIB, disertai konfirmasi dan riwayat pribadi. Belum mendukung giliran kerja lintas tengah malam.
 - **Jadwal** menampilkan agenda pribadi per tanggal. Gunakan panah untuk berpindah minggu, lalu pilih tanggal untuk menambah atau mengubah agenda.
 
@@ -20,12 +20,29 @@ Buka alamat yang ditampilkan Vite. Tanpa kedua variabel Supabase, aplikasi berja
 
 ## Mengaktifkan Supabase
 
-1. Di proyek Supabase tujuan, jalankan isi [migrasi](supabase/migrations/20261224000000_pelita.sql) sekali di SQL Editor. Migrasi membuat dua tabel, kebijakan Row Level Security, dan fungsi presensi dengan waktu server.
+1. Untuk instalasi baru, jalankan [skema dasar](supabase/migrations/20261224000000_pelita.sql) lalu [migrasi bimbingan dan GPS](supabase/migrations/20261225000000_bimbingan.sql) masing-masing sekali di SQL Editor. Jika skema dasar sudah ada, cukup jalankan migrasi kedua. Migrasi kedua mengganti fungsi presensi lama sehingga pengguna perlu memuat ulang aplikasi setelah pembaruan.
 2. Aktifkan autentikasi email/kata sandi. Atur Site URL di Authentication sesuai URL aplikasi untuk konfirmasi email.
 3. Salin `.env.example` ke `.env.local`. Periksa `VITE_SUPABASE_URL` dan isi `VITE_SUPABASE_PUBLISHABLE_KEY` dari Project Settings → API Keys. Gunakan **publishable key**. Semua variabel VITE_ dapat dibaca pengguna aplikasi. Jangan gunakan secret key atau service_role.
 4. Mulai ulang Vite. Untuk hosting statis, tetapkan kedua variabel sebelum build. Pastikan formulir masuk muncul, buat akun, konfirmasi email jika diminta, lalu masuk. Uji satu catatan dengan dua akun berbeda untuk memeriksa isolasi data.
 
-Data lokal tidak otomatis dipindahkan ke akun. Setiap akun hanya mengelola data sendiri. Belum ada peran pembimbing atau verifikasi lokasi. Foto dikompresi di browser menjadi JPEG dengan sisi terpanjang 1.200 piksel, lalu disimpan di kolom privat logbook (maksimal 1.500.000 karakter data URL). Foto daring dimuat ketika catatan dibuka. Gunakan foto yang diizinkan oleh tempat magang.
+Data lokal tidak otomatis dipindahkan ke akun. Foto dikompresi di browser menjadi JPEG dengan sisi terpanjang 1.200 piksel, lalu disimpan di kolom privat logbook (maksimal 1.500.000 karakter data URL). Foto daring dimuat saat membuka catatan atau mengekspor PDF dengan foto. Gunakan foto yang diizinkan oleh tempat magang.
+
+## Bimbingan dan persetujuan
+
+Kedua pihak memakai akun Supabase masing-masing. Dashboard tersedia sesuai hubungan yang dibuat, tanpa verifikasi jabatan oleh instansi.
+
+1. **Pembimbing** membuka **Bimbingan → Pembimbing → Tampilkan kode undangan**, lalu membagikan email dan kode secara pribadi. Ganti kode untuk menghentikan penggunaan kode lama. Hubungan yang sudah aktif tidak terputus saat kode diganti.
+2. **Pemagang** membuka **Bimbingan → Pemagang**, memasukkan email dan kode yang telah dikonfirmasi langsung dengan pembimbing, lalu menyetujui akses. Satu pemagang dapat terhubung ke satu pembimbing pada satu waktu. Pembimbing dapat mendampingi beberapa pemagang.
+3. Pembimbing menekan tombol segarkan, memilih pemagang, lalu membuka logbook untuk **Setujui** atau **Minta revisi** dengan catatan. Semua logbook pemagang terhubung otomatis tersedia untuk ditinjau, termasuk catatan lama. Jadwal pribadi tidak dibagikan.
+4. Pemagang membuka **Logbook** untuk melihat status dan memilih **Kirim ulang** setelah memperbaiki catatan. Perubahan membatalkan versi sebelumnya sehingga keputusan yang memakai versi lama akan ditolak. Setelah disetujui, pemagang tidak bisa mengedit atau menghapus catatan.
+5. Pilih **Putuskan akses** atau **Akhiri bimbingan** untuk menghentikan akses selanjutnya. Tinjauan lama tetap tersimpan. Salinan yang sudah dimuat atau diunduh tidak dapat ditarik kembali.
+
+## Lokasi dan laporan
+
+- Konfirmasi masuk dan pulang meminta lokasi satu kali melalui Geolocation API. Gunakan HTTPS atau localhost, aktifkan layanan lokasi perangkat, dan izinkan akses browser. Tanpa posisi, presensi tidak disimpan.
+- Waktu Supabase memakai jam server WIB. Ikon lokasi pada riwayat menampilkan koordinat dan perkiraan akurasi dalam meter untuk pemilik dan pembimbing terhubung. Catatan lama tetap tersedia tanpa posisi. Aplikasi tidak melacak di latar belakang, menerapkan radius kantor, atau memverifikasi keaslian koordinat perangkat.
+- Tekan **PDF** di bagian atas halaman pribadi atau pada logbook pemagang dalam dashboard pembimbing. Pilih periode dan, bila perlu, sertakan foto (maksimal 30 logbook per ekspor dengan foto). PDF memuat email, rincian logbook, keputusan, catatan, jam presensi dan status ketersediaan GPS tanpa koordinat. Simpan berkas secara pribadi.
+- Mode lokal mendukung GPS dan PDF. Bimbingan memerlukan dua akun daring.
 
 ## Validasi dan build
 

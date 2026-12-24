@@ -39,6 +39,10 @@ test("logbook dengan foto tersimpan, bisa diedit dan dihapus", async ({
 });
 
 test("presensi masuk dan pulang satu kali, ada riwayat", async ({ page }) => {
+  await page.context().grantPermissions(["geolocation"]);
+  await page
+    .context()
+    .setGeolocation({ latitude: -6.221, longitude: 106.82, accuracy: 10 });
   await button(page, "Presensi masuk").click();
   await button(page, "Batal").click();
   for (const action of ["masuk", "pulang"]) {
@@ -51,6 +55,9 @@ test("presensi masuk dan pulang satu kali, ada riwayat", async ({ page }) => {
   await button(page, "Presensi").click();
   await expect(page.getByText("Presensi selesai")).toBeVisible();
   await expect(page.locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: /Lokasi / }).click();
+  await expect(page.getByText(/-6.22100, 106.82000/)).toHaveCount(2);
+  await button(page, "Tutup").click();
   for (const i of [1, 2])
     await expect(page.locator("td").nth(i)).toHaveText(/^\d\d:\d\d$/);
 });
@@ -76,4 +83,37 @@ test("agenda mengikuti tanggal dan perubahan jam", async ({ page }) => {
   await expect(
     page.getByText("Belum ada agenda", { exact: true }),
   ).toBeVisible();
+});
+
+test("penolakan lokasi tidak mencatat presensi", async ({ page }) => {
+  await page.context().grantPermissions([]);
+  await button(page, "Presensi masuk").click();
+  await button(page, "Konfirmasi").click();
+  await expect(page.getByRole("alert")).toContainText("Izin lokasi ditolak");
+  await button(page, "Batal").click();
+  await button(page, "Presensi").click();
+  await expect(page.getByText("Belum ada presensi.")).toBeVisible();
+});
+test("PDF berisi logbook dengan foto", async ({ page }) => {
+  const png = await page.locator(".hero").screenshot();
+  await button(page, "Tambah logbook").click();
+  await page.getByLabel("Judul kegiatan").fill("Kegiatan pertama");
+  await page.getByLabel("Rincian kegiatan").fill("Catatan laporan");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name: "bukti.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByAltText("Dokumentasi kegiatan")).toBeVisible();
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Kegiatan pertama")).toBeVisible();
+  await button(page, "Ekspor PDF").click();
+  await page.getByLabel("Sertakan foto kegiatan").check();
+  const file = page.waitForEvent("download", { timeout: 12000 });
+  await button(page, "Unduh PDF").click();
+  const download = await file;
+  expect(download.suggestedFilename()).toMatch(/^PELITA-.*pdf$/);
+  const bytes = await (
+    await import("node:fs/promises")
+  ).readFile(await download.path());
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(bytes.includes(Buffer.from("/Subtype /Image"))).toBeTruthy();
 });

@@ -25,12 +25,13 @@ export function shift(day, offset) {
   return dayOf(d);
 }
 
-async function readAll(table, columns, order) {
+async function readAll(owner, table, columns, order) {
   const records = [];
   for (;;) {
     const { data } = await cloud
       .from(table)
       .select(columns)
+      .eq("owner", owner)
       .order(order, { ascending: false })
       .range(records.length, records.length + 99)
       .throwOnError();
@@ -39,15 +40,21 @@ async function readAll(table, columns, order) {
   }
 }
 
-export async function load() {
+export async function load(owner) {
   if (!cloud) return (await get(localKey)) ?? empty;
   const [entries, attendance] = await Promise.all([
     readAll(
+      owner,
       "pelita_entries",
-      "id,kind,day,title,details,start_time,created_at",
+      "id,kind,day,title,details,start_time,created_at,status,feedback,reviewed_at,version",
       "id",
     ),
-    readAll("pelita_attendance", "day,arrived,departed", "day"),
+    readAll(
+      owner,
+      "pelita_attendance",
+      "day,arrived,departed,arrival_gps,departure_gps",
+      "day",
+    ),
   ]);
   return { entries, attendance };
 }
@@ -56,6 +63,7 @@ export async function fullEntry(entry) {
   const { data } = await cloud
     .from("pelita_entries")
     .select("photo")
+    .eq("version", entry.version)
     .eq("id", entry.id)
     .single()
     .throwOnError();
@@ -65,9 +73,11 @@ export async function saveEntry(entry) {
   const row = { ...entry, id: entry.id || crypto.randomUUID() };
   if (cloud) {
     const table = cloud.from("pelita_entries");
+    const { day, title, details, photo, start_time } = row;
+    const fields = { day, title, details, photo, start_time };
     const query = entry.id
-      ? table.update(row).eq("id", row.id)
-      : table.insert(row);
+      ? table.update(fields).eq("id", row.id).eq("version", entry.version)
+      : table.insert({ ...fields, kind: row.kind, id: row.id });
     await query.select("id").single().throwOnError();
   } else {
     await update(localKey, (state = empty) => ({
@@ -94,17 +104,50 @@ export async function removeEntry(id) {
       entries: state.entries.filter((e) => e.id !== id),
     }));
 }
-export async function record(checkOut) {
+export function locate() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation)
+      return reject(
+        Error(
+          "Perangkat ini tidak mendukung lokasi. Gunakan HTTPS dan aktifkan GPS.",
+        ),
+      );
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        resolve({
+          lat: Number(coords.latitude.toFixed(5)),
+          lng: Number(coords.longitude.toFixed(5)),
+          accuracy: Math.ceil(coords.accuracy),
+        });
+      },
+      (err) =>
+        reject(
+          Error(
+            err.code === 1
+              ? "Izin lokasi ditolak. Izinkan lokasi untuk situs ini lalu coba lagi."
+              : "Lokasi belum tersedia. Aktifkan GPS dan coba lagi.",
+          ),
+        ),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  });
+}
+export async function record(checkOut, dayExpected) {
+  const position = await locate();
+  if (dayOf(new Date()) !== dayExpected)
+    throw Error("Hari sudah berganti. Buka ulang presensi.");
   if (cloud)
-    return cloud.rpc("pelita_clock", { check_out: checkOut }).throwOnError();
+    return cloud
+      .rpc("pelita_clock", { check_out: checkOut, ...position })
+      .throwOnError();
   const stamp = new Date().toISOString();
   const day = dayOf(stamp);
   await update(localKey, (state = empty) => {
     const current = state.attendance.find((a) => a.day === day);
     if (current?.departed || !!current !== checkOut) return state;
     const row = checkOut
-      ? { ...current, departed: stamp }
-      : { day, arrived: stamp };
+      ? { ...current, departed: stamp, departure_gps: position }
+      : { day, arrived: stamp, arrival_gps: position };
     return {
       ...state,
       attendance: [row, ...state.attendance.filter((a) => a.day !== day)],
@@ -125,4 +168,24 @@ export async function compress(file) {
   if (result.length > 1500000)
     throw Error("Foto terlalu besar. Pilih foto lain.");
   return result;
+}
+
+export const labels = {
+  pending: "Menunggu",
+  approved: "Disetujui",
+  revision: "Perlu revisi",
+};
+export async function rpc(name, args) {
+  const { data } = await cloud.rpc(name, args).throwOnError();
+  return data;
+}
+export async function unlink(student, mentor) {
+  await cloud
+    .from("pelita_links")
+    .delete()
+    .eq("student", student)
+    .eq("mentor", mentor)
+    .select("student")
+    .single()
+    .throwOnError();
 }

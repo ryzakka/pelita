@@ -1,0 +1,181 @@
+header .export {
+  margin-left: auto;
+}
+.account.export svg {
+  width: 17px;
+}
+header {
+  gap: 8px;
+}
+.mentoring,
+.connection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.connection,
+.metrics > div,
+dialog h2 {
+  overflow-wrap: anywhere;
+}
+.connection label {
+  margin: 0;
+}
+.connection form {
+  display: grid;
+  gap: 16px;
+}
+.connection select {
+  font: inherit;
+  font-size: 1rem;
+  min-width: 0;
+  width: 100%;
+  background: white;
+  border: 1px solid #ccdad2;
+  padding: 12px;
+  border-radius: 12px;
+  color: inherit;
+}
+.toolbar,
+.modes,
+.consent {
+  display: flex;
+  align-items: center;
+}
+.toolbar {
+  justify-content: space-between;
+  gap: 8px;
+}
+.modes {
+  background: #e8f1ec;
+  border-radius: 14px;
+  padding: 4px;
+}
+.modes button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 2px 5px #14392c15;
+}
+.consent {
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+  color: #455d52;
+  line-height: 1.6;
+  margin: 18px 0;
+}
+.consent input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 2px 0;
+  accent-color: var(--green);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 20px 0 0;
+}
+.metrics > div {
+  font-size: 0.83rem;
+  background: #edf6f1;
+  border-radius: 14px;
+  padding: 16px;
+  font-weight: 600;
+}
+.metrics > div:first-child {
+  background: #fff3db;
+}
+.metrics > div:nth-child(2) {
+  background: #ffede4;
+}
+.metrics b {
+  display: block;
+  font-size: 1.65rem;
+  line-height: 1.6;
+}
+.badge {
+  display: inline-block;
+  background: #fff3db;
+  color: #87540d;
+  font-weight: 700;
+  font-size: 0.75rem;
+  border-radius: 8px;
+  padding: 4px 8px;
+  width: fit-content;
+}
+.badge.approved {
+  color: #115b4c;
+  background: #def4e7;
+}
+.badge.revision {
+  color: #9c3b22;
+  background: #ffe9de;
+}
+.summary .badge {
+  margin-top: 5px;
+}
+.details,
+.feedback {
+  white-space: pre-wrap;
+  color: #18382f;
+}
+.feedback {
+  padding: 13px;
+  background: #fff6de;
+  border-radius: 12px;
+}
+.history .icon {
+  color: var(--green);
+}
+@media (max-width: 920px) {
+  nav:has(> button:nth-child(5)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  nav:has(> button:nth-child(5)) button {
+    font-size: clamp(0.56rem, 2.7vw, 0.74rem);
+  }
+  .metrics > div {
+    font-size: 0.73rem;
+    padding: 9px;
+  }
+  .modes button {
+    padding: 10px;
+    font-size: 0.8rem;
+  }
+  .mentoring .heading h2 {
+    font-size: 0.95rem;
+  }
+  .mentoring .entry {
+    gap: 6px;
+  }
+  header .brand {
+    font-size: 1rem;
+    gap: 6px;
+  }
+  header .brand img {
+    width: 30px;
+  }
+  header .account {
+    padding: 8px;
+    gap: 4px;
+  }
+  header .account:not(.export) svg:last-child {
+    display: none;
+  }
+  .history table {
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 365px) {
+  header .account:not(.export) svg,
+  .mentoring .heading h2 svg {
+    display: none;
+  }
+  .actions button {
+    padding: 10px;
+  }
+}

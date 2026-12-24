@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutGrid,
+  Users,
   NotebookPen,
   CalendarDays,
   Clock3,
@@ -27,6 +28,16 @@ import {
 import "@fontsource-variable/plus-jakarta-sans";
 import "./style.css";
 import {
+  Modal,
+  History,
+  ExportButton,
+  Badge,
+  ReadLog,
+  shortDate,
+} from "./components";
+import Mentoring from "./Mentoring";
+import "./mentoring.css";
+import {
   cloud,
   dayOf,
   format,
@@ -45,6 +56,7 @@ const pages = {
   log: ["Logbook", NotebookPen],
   presence: ["Presensi", Clock3],
   agenda: ["Jadwal", CalendarDays],
+  ...(cloud ? { mentoring: ["Bimbingan", Users] } : {}),
 };
 const longDate = (day) =>
   format(day, {
@@ -53,8 +65,6 @@ const longDate = (day) =>
     month: "long",
     year: "numeric",
   });
-const shortDate = (day) =>
-  format(day, { day: "numeric", month: "short", year: "numeric" });
 const label = (kind) => (kind === "log" ? "logbook" : "jadwal");
 
 function Brand() {
@@ -135,39 +145,18 @@ function Login() {
   );
 }
 
-function Modal({ children, close, busy }) {
-  const ref = useRef();
-  useEffect(() => {
-    ref.current.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="modal-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-    >
-      <button
-        className="close icon"
-        aria-label="Tutup"
-        disabled={busy}
-        onClick={close}
-      >
-        <X />
-      </button>
-      {children}
-    </dialog>
-  );
-}
-
 function Editor({ entry, today, close, run, busy, error }) {
   const [photo, setPhoto] = useState(entry.photo || null);
   const [processing, setProcessing] = useState(false);
   const [warning, setWarning] = useState("");
   const [deleting, setDeleting] = useState(false);
   const log = entry.kind === "log";
+  if (entry.status === "approved")
+    return (
+      <Modal close={close}>
+        <ReadLog entry={entry} />
+      </Modal>
+    );
   async function selectFile(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -205,6 +194,12 @@ function Editor({ entry, today, close, run, busy, error }) {
         {deleting ? "Hapus" : entry.id ? "Edit" : "Tambah"} {label(entry.kind)}
         {deleting ? "?" : ""}
       </h2>
+      {log && entry.id && cloud && (
+        <>
+          <Badge entry={entry} />
+          {entry.feedback && <p className="feedback">{entry.feedback}</p>}
+        </>
+      )}
       {deleting ? (
         <>
           <p>“{entry.title}” akan dihapus secara permanen.</p>
@@ -321,7 +316,11 @@ function Editor({ entry, today, close, run, busy, error }) {
                 </button>
               )}
               <button className="primary" type="submit">
-                {busy ? "Menyimpan…" : "Simpan"}
+                {busy
+                  ? "Menyimpan…"
+                  : entry.status === "revision"
+                    ? "Kirim ulang"
+                    : "Simpan"}
               </button>
             </div>
           </fieldset>
@@ -477,6 +476,7 @@ function Entries({ kind, entries, open, day, setDay, today, home, go }) {
               )}
               <span className="summary">
                 <strong>{e.title}</strong>
+                {log && cloud && <Badge entry={e} />}
                 <small>
                   {log && !home ? shortDate(e.day) + " · " : ""}
                   {e.details}
@@ -497,7 +497,7 @@ function Entries({ kind, entries, open, day, setDay, today, home, go }) {
   );
 }
 
-function Dashboard({ email }) {
+function Dashboard({ email, userId }) {
   const [page, go] = useState("home");
   const [now, tick] = useState(new Date());
   const today = dayOf(now);
@@ -525,10 +525,18 @@ function Dashboard({ email }) {
     setDay(today);
   }, [today]);
   useEffect(() => {
-    load()
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
+    let active = true;
+    load(userId)
+      .then((d) => {
+        if (active) setData(d);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, page]);
   useEffect(() => {
     if (toast) {
       const id = setTimeout(() => setToast(""), 2500);
@@ -558,7 +566,7 @@ function Dashboard({ email }) {
       await action();
       if (selectedDay) setDay(selectedDay);
       close();
-      setData(await load());
+      setData(await load(userId));
       setToast(message);
     } catch (e) {
       setError(e.message || "Gagal menyimpan. Coba lagi.");
@@ -596,6 +604,9 @@ function Dashboard({ email }) {
         <header>
           <Brand />
           <span className="kicker">Buku saku magang</span>
+          {data && page !== "mentoring" && (
+            <ExportButton email={email} data={data} />
+          )}
           <button className="account" onClick={() => open({ account: true })}>
             {cloud ? <Cloud /> : <HardDrive />}
             {cloud ? "Akun saya" : "Mode lokal"}
@@ -634,35 +645,9 @@ function Dashboard({ email }) {
               {(home || page === "agenda") && (
                 <Entries kind="agenda" {...shared} />
               )}
-              {page === "presence" && (
-                <section className="card history">
-                  <h2>
-                    <Clock3 />
-                    Riwayat presensi
-                  </h2>
-                  {data.attendance.length === 0 ? (
-                    <p>Belum ada presensi.</p>
-                  ) : (
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Tanggal</th>
-                          <th>Masuk</th>
-                          <th>Pulang</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.attendance.map((a) => (
-                          <tr key={a.day}>
-                            <td>{shortDate(a.day)}</td>
-                            <td>{clock(a.arrived)}</td>
-                            <td>{clock(a.departed)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </section>
+              {page === "presence" && <History attendance={data.attendance} />}
+              {page === "mentoring" && (
+                <Mentoring userId={userId} email={email} />
               )}
             </div>
           </>
@@ -705,7 +690,11 @@ function Dashboard({ email }) {
             <p>
               {longDate(today)} · {clock(now)} WIB
             </p>
-            <p>Waktu dicatat saat kamu mengonfirmasi dan tidak bisa diedit.</p>
+            <p>
+              Saat konfirmasi, PELITA meminta lokasi satu kali. Koordinat dan
+              akurasi tersimpan bersama waktu presensi dan dapat dilihat
+              pembimbing yang terhubung.
+            </p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">
               <button disabled={busy} onClick={close}>
@@ -715,10 +704,13 @@ function Dashboard({ email }) {
                 disabled={busy || modal.day !== today}
                 className="primary"
                 onClick={() =>
-                  run(() => record(modal.checkOut), "Presensi tercatat")
+                  run(
+                    () => record(modal.checkOut, modal.day),
+                    "Presensi tercatat",
+                  )
                 }
               >
-                Konfirmasi
+                {busy ? "Mengambil lokasi…" : "Konfirmasi"}
               </button>
             </div>
           </Modal>
@@ -766,6 +758,6 @@ function App() {
   if (import.meta.env.MODE === "demo") return <Demo />;
   if (cloud && user === undefined) return <p>Memuat akun…</p>;
   if (cloud && !user) return <Login />;
-  return <Dashboard key={user?.id} email={user?.email} />;
+  return <Dashboard key={user?.id} userId={user?.id} email={user?.email} />;
 }
 createRoot(document.getElementById("root")).render(<App />);
