@@ -37,6 +37,9 @@ import {
 } from "./components";
 import Mentoring from "./Mentoring";
 import "./mentoring.css";
+import { Gate, Account, Placement } from "./Account";
+import Staff from "./Staff";
+import "./staff.css";
 import {
   cloud,
   dayOf,
@@ -497,7 +500,17 @@ function Entries({ kind, entries, open, day, setDay, today, home, go }) {
   );
 }
 
-function Dashboard({ email, userId }) {
+function Dashboard({ email, userId, profile, setProfile }) {
+  const [office, setOffice] = useState(null);
+  useEffect(() => {
+    if (cloud)
+      cloud
+        .from("pelita_office")
+        .select("opens,closes,radius_m")
+        .single()
+        .then(({ data }) => setOffice(data));
+  }, []);
+
   const [page, go] = useState("home");
   const [now, tick] = useState(new Date());
   const today = dayOf(now);
@@ -617,7 +630,11 @@ function Dashboard({ email, userId }) {
           <h1>
             {home ? (
               <>
-                Selamat {greeting}! <Light />
+                Selamat {greeting}
+                {profile?.nama.trim()
+                  ? ", " + profile.nama.trim().split(/\s+/)[0]
+                  : ""}
+                ! <Light />
               </>
             ) : (
               pages[page][0]
@@ -637,9 +654,28 @@ function Dashboard({ email, userId }) {
         {!data && !error && <p>Memuat data…</p>}
         {data && (
           <>
+            {home && profile && (
+              <div className="internRole">
+                <b>Pemagang</b>
+                <Placement profile={profile} />
+              </div>
+            )}
             {(home || page === "presence") && (
               <Presence {...shared} now={now} busy={busy} />
             )}
+            {(home || page === "presence") &&
+              (office?.opens || office?.radius_m) && (
+                <p className="officeNote">
+                  {office.opens &&
+                    "Jam kerja " +
+                      office.opens.slice(0, 5) +
+                      "–" +
+                      office.closes.slice(0, 5) +
+                      " WIB. "}
+                  {office.radius_m &&
+                    "Radius kantor " + office.radius_m + " m."}
+                </p>
+              )}
             <div className={home ? "grid" : "single"}>
               {(home || page === "log") && <Entries kind="log" {...shared} />}
               {(home || page === "agenda") && (
@@ -654,31 +690,15 @@ function Dashboard({ email, userId }) {
         )}
       </main>
       {modal &&
-        (modal.account ? (
+        (modal.account && cloud ? (
+          <Account {...{ profile, setProfile, email, close }} />
+        ) : modal.account ? (
           <Modal {...{ close, busy }}>
-            <h2 id="modal-title">{cloud ? "Akun saya" : "Mode lokal"}</h2>
-            {cloud ? (
-              <>
-                <p>{email}</p>
-                <button
-                  className="primary"
-                  onClick={async () => {
-                    const { error } = await cloud.auth.signOut({
-                      scope: "local",
-                    });
-                    if (error) setError(error.message);
-                  }}
-                >
-                  Keluar
-                </button>
-              </>
-            ) : (
-              <p>
-                Data dan foto hanya tersimpan di browser ini. Data bisa hilang
-                jika penyimpanan browser dihapus. Gunakan perangkat pribadi.
-              </p>
-            )}
-            {error && <p role="alert">{error}</p>}
+            <h2 id="modal-title">Mode lokal</h2>
+            <p>
+              Data dan foto hanya tersimpan di browser ini. Data bisa hilang
+              jika penyimpanan browser dihapus. Gunakan perangkat pribadi.
+            </p>
           </Modal>
         ) : modal.kind ? (
           <Editor entry={modal} {...{ today, close, run, busy, error }} />
@@ -692,8 +712,10 @@ function Dashboard({ email, userId }) {
             </p>
             <p>
               Saat konfirmasi, PELITA meminta lokasi satu kali. Koordinat dan
-              akurasi tersimpan bersama waktu presensi dan dapat dilihat
-              pembimbing yang terhubung.
+              akurasi tersimpan bersama waktu presensi.{" "}
+              {cloud
+                ? "Admin dan pembimbing yang terhubung dapat melihat lokasi ini."
+                : "Lokasi hanya tersimpan di browser ini."}
             </p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">
@@ -758,6 +780,25 @@ function App() {
   if (import.meta.env.MODE === "demo") return <Demo />;
   if (cloud && user === undefined) return <p>Memuat akun…</p>;
   if (cloud && !user) return <Login />;
-  return <Dashboard key={user?.id} userId={user?.id} email={user?.email} />;
+  if (!user) return <Dashboard />;
+  return (
+    <Gate key={user.id} user={user}>
+      {(profile, setProfile) =>
+        profile.role === "pemagang" ? (
+          <Dashboard
+            userId={user.id}
+            email={user.email}
+            {...{ profile, setProfile }}
+          />
+        ) : (
+          <Staff
+            key={profile.role}
+            email={user.email}
+            {...{ profile, setProfile, Brand }}
+          />
+        )
+      }
+    </Gate>
+  );
 }
 createRoot(document.getElementById("root")).render(<App />);

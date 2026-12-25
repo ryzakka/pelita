@@ -1,0 +1,232 @@
+select {
+  border: 1px solid #ccdad2;
+  background: white;
+  color: inherit;
+  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  font: inherit;
+  font-size: 1rem;
+}
+.staffContent,
+.office fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.staffBanner {
+  border-radius: 22px;
+  background:
+    linear-gradient(90deg, #ddf2e9 22%, #ddf2e9aa 46%, transparent 82%),
+    #ddf2e9 url(/campus.svg) right bottom/auto 100% no-repeat;
+  padding: 32px;
+  overflow: hidden;
+}
+.staffBanner h2 {
+  font-size: clamp(1.3rem, 2vw, 1.8rem);
+  letter-spacing: -0.045em;
+  max-width: 60%;
+  margin: 8px 0;
+}
+.staffBanner span,
+.staffBanner p {
+  color: #275c4e;
+  font-size: 0.92rem;
+  font-weight: 550;
+}
+.staffBanner .primary {
+  margin-top: 24px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.stats button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 18px;
+  padding: 22px;
+  align-items: start;
+  flex-direction: column;
+  color: var(--muted);
+  font-weight: 550;
+  text-align: left;
+}
+.stats button:hover {
+  background: #ecf6f1;
+}
+.stats b {
+  font-size: 1.8rem;
+  color: #18382f;
+}
+.stats svg {
+  color: var(--green);
+}
+.staffRow .avatar {
+  background: #e7f4ec;
+  color: var(--green);
+  border-radius: 50%;
+  font-weight: 750;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.staffRow:disabled {
+  opacity: 0.82;
+  cursor: default;
+}
+.staff .heading {
+  margin-bottom: 10px;
+}
+.staff .intro {
+  flex-direction: row;
+  align-items: center;
+}
+.staff .intro button {
+  white-space: nowrap;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+.filters label {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+.filters label svg {
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  color: var(--muted);
+}
+.filters input {
+  padding-left: 40px;
+}
+.filters select {
+  width: auto;
+}
+.back {
+  justify-self: start;
+}
+.office hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.office label,
+.office .consent {
+  margin: 0;
+}
+.office [role="status"] {
+  color: var(--green);
+  font-weight: 700;
+}
+.internRole {
+  display: flex;
+  gap: 12px;
+  margin: -6px 0 20px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.internRole b {
+  color: var(--green);
+  font-size: 0.85rem;
+}
+.officeNote {
+  margin-top: 12px;
+}
+.timing {
+  display: block;
+  color: #9c3b22;
+  font-size: 0.71rem;
+}
+.identity,
+.intro h1 {
+  overflow-wrap: anywhere;
+}
+.identity .add {
+  margin-top: 14px;
+}
+.icon {
+  flex: none;
+}
+.staff .card h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 920px) {
+  nav:has(> button:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 690px) {
+  .staff .intro h1 {
+    font-size: 1.34rem;
+  }
+  .staffBanner {
+    padding: 20px;
+    background-size:
+      auto,
+      auto 65%;
+    background-image:
+      linear-gradient(90deg, #ddf2e9 20%, #ddf2e9dd 42%, transparent 95%),
+      url(/campus.svg);
+  }
+  .staffBanner h2 {
+    max-width: 100%;
+    font-size: 1.28rem;
+  }
+  .staffBanner p {
+    max-width: 64%;
+    font-size: 0.82rem;
+  }
+  .staffBanner .primary {
+    padding: 10px 13px;
+    font-size: 0.8rem;
+  }
+  .stats {
+    gap: 7px;
+  }
+  .stats button {
+    padding: 12px 9px;
+    gap: 6px;
+    font-size: 0.74rem;
+    border-radius: 14px;
+    justify-content: start;
+  }
+  .stats b {
+    font-size: 1.4rem;
+  }
+  .staff .heading h2 {
+    font-size: 1rem;
+  }
+  .staff .heading button {
+    font-size: 0.76rem;
+    white-space: nowrap;
+    padding: 8px;
+  }
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .staffRow .avatar {
+    display: none;
+  }
+  .staffRow {
+    gap: 6px;
+  }
+  .staffRow .badge {
+    font-size: 0.68rem;
+  }
+  .staffContent {
+    gap: 12px;
+  }
+}

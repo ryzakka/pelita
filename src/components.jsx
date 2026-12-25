@@ -91,8 +91,14 @@ export function History({ attendance }) {
             {attendance.map((a) => (
               <tr key={a.day}>
                 <td>{shortDate(a.day)}</td>
-                <td>{clock(a.arrived)}</td>
-                <td>{clock(a.departed)}</td>
+                <td>
+                  {clock(a.arrived)}
+                  {a.late && <small className="timing">Terlambat</small>}
+                </td>
+                <td>
+                  {clock(a.departed)}
+                  {a.early && <small className="timing">Pulang awal</small>}
+                </td>
                 <td>
                   {a.arrival_gps || a.departure_gps ? (
                     <button

@@ -141,3 +141,114 @@ test("Kebijakan akses per akun dan batas presensi harian", async (t) => {
   await assert.rejects(clock(false), /permission denied/);
   await assert.rejects(rows("pelita_entries"), /permission denied/);
 });
+
+test("Peran, penempatan, jam kerja, radius, evaluasi, dan penonaktifan", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const [owner, admin, mentor, other, student] = Array.from({ length: 5 }, () =>
+    crypto.randomUUID(),
+  );
+  await db.exec(`create role anon; create role authenticated;create schema auth;
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+ create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid')::uuid$$;
+ grant usage on schema auth to authenticated;
+ insert into auth.users values ('${owner}','owner@example.org',now())`);
+  for (const file of [
+    "20261224000000_pelita",
+    "20261225000000_bimbingan",
+    "20261226000000_roles",
+  ])
+    await db.exec(
+      await readFile("supabase/migrations/" + file + ".sql", "utf8"),
+    );
+  await db.exec(
+    `update public.profiles set role='super_admin' where id='${owner}'`,
+  );
+  for (const person of [admin, mentor, other, student])
+    await db.query("insert into auth.users values($1,$2,now())", [
+      person,
+      person + "@example.org",
+    ]);
+  const as = (id) => db.exec(`set role authenticated; set test.uid='${id}'`);
+  const rows = async (q) => (await db.query(q)).rows;
+  const manage = (id, role, supervisor = null, active = true) =>
+    db.query(
+      "select public.pelita_manage($1,$2,$3,'Test','Kampus','IT',current_date,current_date+7,$4)",
+      [id, role, active, supervisor],
+    );
+  const clock = (lat = -6.22) =>
+    db.query("select public.pelita_clock(false,$1,106.81,4)", [lat]);
+  const review = () =>
+    db.query("select public.pelita_review($1,$2,'approved','OK')", [
+      entry.id,
+      entry.version,
+    ]);
+  const evaluate = () =>
+    db.query("select public.pelita_evaluate($1,95,'Baik')", [student]);
+  await as(student);
+  assert.equal((await rows("select role from profiles"))[0].role, "pemagang");
+  assert.equal((await rows("select * from pelita_directory()")).length, 0);
+  await assert.rejects(
+    db.exec("update profiles set role='admin'"),
+    /permission denied/,
+  );
+  await assert.rejects(manage(student, "admin"), /berwenang/);
+  await assert.rejects(db.exec("select pelita_invite(false)"), /Khusus/);
+  await assert.rejects(
+    db.exec("select pelita_clock_internal(false,0,0,10)"),
+    /permission denied/,
+  );
+  await as(owner);
+  await assert.rejects(manage(owner, "pemagang"), /berwenang/);
+  await assert.rejects(manage(admin, "super_admin"), /berwenang/);
+  await manage(admin, "admin");
+  await as(admin);
+  await assert.rejects(manage(owner, "pemagang"), /berwenang/);
+  await assert.rejects(manage(mentor, "admin"), /berwenang/);
+  await manage(mentor, "pembimbing");
+  await manage(other, "pembimbing");
+  await manage(student, "pemagang", mentor);
+  assert.equal((await rows("select * from pelita_directory()")).length, 5);
+  await db.exec(
+    "update pelita_office set lat=-6.22,lng=106.81,radius_m=80,opens='00:00',closes='23:59'",
+  );
+  await assert.rejects(clock(), /Khusus/);
+  await as(student);
+  assert.equal(
+    (await rows("update pelita_office set radius_m=999 returning radius_m"))
+      .length,
+    0,
+  );
+  await assert.rejects(clock(-6.23), /radius/);
+  await clock();
+  const [entry] = await rows(
+    "insert into pelita_entries(id,kind,title,day,details) values(gen_random_uuid(),'log','Uji',current_date,'Laporan') returning *",
+  );
+  await db.exec(
+    "insert into pelita_entries(id,kind,title,day,details,start_time) values(gen_random_uuid(),'agenda','Rahasia',current_date,'','09:00')",
+  );
+  for (const who of [owner, admin, other]) {
+    await as(who);
+    assert.equal(
+      (await rows("select * from pelita_entries")).length,
+      who === other ? 0 : 1,
+    );
+    await assert.rejects(review(), /pembimbing/);
+    await assert.rejects(evaluate(), /Akses/);
+  }
+  await as(mentor);
+  assert.equal((await rows("select * from pelita_directory()")).length, 1);
+  assert.equal((await rows("select * from pelita_entries")).length, 1);
+  await review();
+  await evaluate();
+  await as(student);
+  assert.equal((await rows("select * from pelita_evaluations"))[0].score, 95);
+  await as(admin);
+  await manage(student, "pemagang", null, false);
+  await as(mentor);
+  assert.equal((await rows("select * from pelita_attendance")).length, 0);
+  await as(student);
+  assert.equal((await rows("select * from pelita_entries")).length, 0);
+  assert.equal((await rows("select * from pelita_attendance")).length, 0);
+  await assert.rejects(clock(), /Khusus/);
+});

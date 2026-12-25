@@ -52,7 +52,7 @@ export async function load(owner) {
     readAll(
       owner,
       "pelita_attendance",
-      "day,arrived,departed,arrival_gps,departure_gps",
+      "day,arrived,departed,arrival_gps,departure_gps,late,early",
       "day",
     ),
   ]);

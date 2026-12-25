@@ -1,3 +1,4 @@
+import Evaluation from "./Evaluation";
 import React, { useEffect, useState } from "react";
 import {
   Users,
@@ -54,8 +55,8 @@ function LinkForm({ mentor, connect, disconnect, busy }) {
       ) : (
         <>
           <p>
-            Minta kode dari pembimbing melalui menu Bimbingan → Pembimbing.
-            Pastikan alamat emailnya benar.
+            Minta kode dari pembimbing melalui menu Undangan. Pastikan alamat
+            emailnya benar.
           </p>
           <form onSubmit={submit}>
             <label>
@@ -87,7 +88,7 @@ function LinkForm({ mentor, connect, disconnect, busy }) {
   );
 }
 
-function Review({ entry, close, refresh }) {
+function Review({ entry, close, refresh, readonly }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -113,7 +114,7 @@ function Review({ entry, close, refresh }) {
   return (
     <Modal close={close} busy={busy}>
       <ReadLog entry={entry} />
-      {entry.status === "pending" && (
+      {!readonly && entry.status === "pending" && (
         <>
           <label>
             Catatan pembimbing
@@ -146,7 +147,7 @@ function Review({ entry, close, refresh }) {
   );
 }
 
-function Student({ student, disconnect }) {
+export function Student({ student, disconnect, afterReview }) {
   const [data, setData] = useState(null);
   const [entry, setEntry] = useState(null);
   const [pendingOnly, setPendingOnly] = useState(false);
@@ -155,6 +156,7 @@ function Student({ student, disconnect }) {
   const [revision, reload] = useState(0);
   function refresh() {
     reload((n) => n + 1);
+    afterReview?.();
   }
   useEffect(() => {
     let active = true;
@@ -242,41 +244,112 @@ function Student({ student, disconnect }) {
             ))}
           </section>
           <History attendance={data.attendance} />
-          <button className="danger" onClick={() => disconnect(student)}>
-            Akhiri bimbingan
-          </button>
+          <Evaluation id={student.person} editable={!!disconnect} />
+          {disconnect && (
+            <button className="danger" onClick={() => disconnect(student)}>
+              Akhiri bimbingan
+            </button>
+          )}
         </>
       ) : (
         !error && <p>Memuat kegiatan…</p>
       )}
       {entry && (
-        <Review entry={entry} close={() => setEntry(null)} refresh={refresh} />
+        <Review
+          readonly={!disconnect}
+          entry={entry}
+          close={() => setEntry(null)}
+          refresh={refresh}
+        />
       )}
     </>
   );
 }
 
-export default function Mentoring({ userId, email }) {
-  const [teaching, setTeaching] = useState(false);
-  const [contacts, setContacts] = useState(null);
+export function Invitation({ email }) {
   const [code, setCode] = useState("");
-  const [choice, choose] = useState("");
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [revision, reload] = useState(0);
-  const students = contacts?.filter((c) => !c.is_mentor) || [];
-  const mentor = contacts?.find((c) => c.is_mentor);
-  const current = students.find((c) => c.person === choice) || students[0];
+  async function invite(renew) {
+    setBusy(true);
+    setCopied(false);
+    setError("");
+    try {
+      setCode(await rpc("pelita_invite", { renew }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card connection">
+      <h2>
+        <Users />
+        Undangan pemagang
+      </h2>
+      <p>
+        Bagikan email <b>{email}</b> dan kode undangan secara pribadi kepada
+        pemagang. Admin juga dapat menetapkan pemagang langsung.
+      </p>
+      {code ? (
+        <>
+          <label>
+            Kode undangan
+            <input readOnly value={code} onFocus={(e) => e.target.select()} />
+          </label>
+          <div className="heading">
+            <button
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(code);
+                  setCopied(true);
+                } catch {
+                  setError("Pilih dan salin kode secara manual.");
+                }
+              }}
+            >
+              <Copy />
+              {copied ? "Tersalin" : "Salin kode"}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Nonaktifkan kode lama? Pemagang yang sudah terhubung tetap terhubung.",
+                  )
+                )
+                  invite(true);
+              }}
+            >
+              Ganti kode
+            </button>
+          </div>
+        </>
+      ) : (
+        <button className="add" disabled={busy} onClick={() => invite(false)}>
+          Tampilkan kode undangan
+        </button>
+      )}
+
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+export default function Mentoring({ userId }) {
+  const [contacts, setContacts] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   async function refresh(action) {
     setBusy(true);
     setError("");
-    setCopied(false);
     try {
       if (action) await action();
-      const list = await rpc("pelita_contacts");
-      setContacts(list);
-      reload((n) => n + 1);
+      setContacts(await rpc("pelita_contacts"));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -286,41 +359,14 @@ export default function Mentoring({ userId, email }) {
   useEffect(() => {
     refresh();
   }, []);
-  function disconnect(person) {
-    if (
-      window.confirm(
-        "Putuskan bimbingan dengan " +
-          person.email +
-          "? Akses baru berhenti. Tinjauan sebelumnya dan salinan yang sudah diunduh tetap ada.",
-      )
-    ) {
-      refresh(() =>
-        person.is_mentor
-          ? unlink(userId, person.person)
-          : unlink(person.person, userId),
-      );
-    }
-  }
-  function invite(renew) {
-    refresh(async () => setCode(await rpc("pelita_invite", { renew })));
-  }
   return (
     <div className="mentoring">
       <div className="toolbar">
-        <div className="modes">
-          {["Pemagang", "Pembimbing"].map((name, i) => (
-            <button
-              key={name}
-              aria-pressed={teaching === !!i}
-              onClick={() => {
-                setTeaching(!!i);
-                setError("");
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <p>
+          Admin dapat menetapkan pembimbing. Admin dan pembimbing terhubung
+          dapat melihat logbook, foto, presensi GPS, dan evaluasi. Jadwal tetap
+          pribadi.
+        </p>
         <button
           className="icon"
           aria-label="Segarkan data"
@@ -331,105 +377,18 @@ export default function Mentoring({ userId, email }) {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!contacts && !error && <p>Memuat bimbingan…</p>}
-      {contacts &&
-        (!teaching ? (
-          <LinkForm
-            mentor={mentor}
-            busy={busy}
-            disconnect={disconnect}
-            connect={(args) => refresh(() => rpc("pelita_connect", args))}
-          />
-        ) : (
-          <>
-            <section className="card connection">
-              <h2>
-                <Users />
-                Dashboard pembimbing
-              </h2>
-              <p>
-                Bagikan email <b>{email}</b> dan kode undangan secara pribadi
-                kepada pemagang. Mereka menentukan aksesnya.
-              </p>
-              {code ? (
-                <>
-                  <label>
-                    Kode undangan
-                    <input
-                      readOnly
-                      value={code}
-                      onFocus={(e) => e.target.select()}
-                    />
-                  </label>
-                  <div className="heading">
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(code);
-                          setCopied(true);
-                        } catch {
-                          setError("Pilih dan salin kode secara manual.");
-                        }
-                      }}
-                    >
-                      <Copy />
-                      {copied ? "Tersalin" : "Salin kode"}
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Nonaktifkan kode lama? Pemagang yang sudah terhubung tetap terhubung.",
-                          )
-                        )
-                          invite(true);
-                      }}
-                    >
-                      Ganti kode
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <button
-                  className="add"
-                  disabled={busy}
-                  onClick={() => invite(false)}
-                >
-                  Tampilkan kode undangan
-                </button>
-              )}
-              {current ? (
-                <label>
-                  Pemagang ({students.length})
-                  <select
-                    value={current.person}
-                    onChange={(e) => choose(e.target.value)}
-                  >
-                    {students.map((s) => (
-                      <option key={s.person} value={s.person}>
-                        {s.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <p>
-                  Belum ada pemagang terhubung. Segarkan data setelah pemagang
-                  memasukkan kode.
-                </p>
-              )}
-            </section>
-            {current && (
-              <Student
-                key={current.person + revision}
-                student={current}
-                disconnect={disconnect}
-              />
-            )}
-          </>
-        ))}
+      {contacts && (
+        <LinkForm
+          mentor={contacts.find((c) => c.is_mentor)}
+          busy={busy}
+          disconnect={(m) => {
+            if (window.confirm("Putuskan akses pembimbing?"))
+              refresh(() => unlink(userId, m.person));
+          }}
+          connect={(args) => refresh(() => rpc("pelita_connect", args))}
+        />
+      )}
+      <Evaluation id={userId} />
     </div>
   );
 }

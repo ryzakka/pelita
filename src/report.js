@@ -67,8 +67,8 @@ export async function report({ email, entries, attendance, from, to, photos }) {
               ),
               ...rows.map((a) => [
                 date(a.day),
-                clock(a.arrived),
-                clock(a.departed),
+                clock(a.arrived) + (a.late ? " (terlambat)" : ""),
+                clock(a.departed) + (a.early ? " (awal)" : ""),
                 [a.arrival_gps, a.departure_gps]
                   .map((g) => (g ? "Tercatat" : "–"))
                   .join(" / "),
@@ -136,4 +136,62 @@ export async function report({ email, entries, attendance, from, to, photos }) {
       reject(err);
     }
   });
+}
+
+export async function recap(students) {
+  const doc = pdfMake.createPdf(
+    {
+      pageSize: "A4",
+      pageOrientation: "landscape",
+      defaultStyle: { fontSize: 10, color: "#18382f" },
+      content: [
+        {
+          text: "PELITA   /   Rekap semua periode",
+          bold: true,
+          fontSize: 20,
+          color: green,
+        },
+        {
+          text:
+            "Dicetak " +
+            date(new Date()) +
+            " WIB  •  " +
+            students.length +
+            " pemagang",
+          margin: [0, 6, 0, 18],
+        },
+        {
+          layout: "lightHorizontalLines",
+          table: {
+            headerRows: 1,
+            widths: ["*", 120, 70, 70, 70, 70],
+            body: [
+              [
+                "Pemagang",
+                "Divisi",
+                "Hari hadir",
+                "Logbook",
+                "Menunggu",
+                "Disetujui",
+              ].map((text) => ({ text, bold: true, color: green })),
+              ...students.map((p) =>
+                [
+                  [p.nama, p.email].filter(Boolean).join(" • "),
+                  p.divisi || "–",
+                  p.days,
+                  p.logs,
+                  p.waiting,
+                  p.approved,
+                ].map(String),
+              ),
+            ],
+          },
+        },
+      ],
+    },
+    undefined,
+    undefined,
+    fonts,
+  );
+  await new Promise((resolve) => doc.download("Rekap-PELITA.pdf", resolve));
 }
