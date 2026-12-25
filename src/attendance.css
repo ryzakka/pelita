@@ -1,0 +1,169 @@
+.geoMap {
+  width: 100%;
+  height: 320px;
+  z-index: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  isolation: isolate;
+  background: #e7eee8;
+}
+.geoMap .leaflet-control a {
+  color: #11483e;
+}
+.geoMap .leaflet-control-attribution {
+  font-size: 10px;
+}
+.office-pin span {
+  display: block;
+  width: 26px;
+  height: 26px;
+  background: var(--green);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 1px 6px #10433760;
+}
+.office-pin span:after {
+  display: block;
+  content: "";
+  height: 8px;
+  width: 8px;
+  background: white;
+  border-radius: 50%;
+  margin: 6px;
+}
+.presets,
+.workweek {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.workweek {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.presets button,
+.workweek button {
+  font-size: 0.85rem;
+  padding: 11px 2px;
+  background: #eff5f1;
+}
+.workweek button[aria-pressed="true"] {
+  background: var(--green);
+  color: #fff;
+}
+.office .connection {
+  min-width: 0;
+}
+.office .heading button {
+  padding: 8px 0;
+}
+.office .consent {
+  margin: 0;
+}
+.office .dates label,
+.office label {
+  min-width: 0;
+}
+.office .dates {
+  flex-wrap: wrap;
+}
+.camera,
+.position,
+.attendanceDetail {
+  min-width: 0;
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+.camera strong {
+  font-size: 0.9rem;
+}
+.camera video,
+.camera img,
+.attendanceDetail img {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: #eff5f1;
+}
+.camera video {
+  transform: scaleX(-1);
+}
+.camera .actions {
+  margin-top: 0;
+}
+.attendance .geoMap {
+  height: 220px;
+}
+.attendance .position p {
+  margin: 0;
+}
+.attendance .actions button {
+  font-size: 0.84rem;
+}
+.proximity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 13px;
+  background: #fff1d8;
+  color: #825115;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.proximity.inside {
+  background: #e4f5ee;
+  color: var(--green);
+}
+.modeTag {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--green);
+  font-weight: 650;
+  margin-top: 3px;
+}
+.history th:last-child,
+.history td:last-child {
+  text-align: center;
+}
+.history td:last-child button {
+  margin: auto;
+}
+@media (max-width: 540px) {
+  .geoMap {
+    height: 245px;
+  }
+  .workweek {
+    gap: 3px;
+  }
+  .workweek button {
+    font-size: 0.73rem;
+  }
+  .presets button {
+    font-size: 0.74rem;
+  }
+  .office .heading button {
+    font-size: 0.75rem;
+    gap: 3px;
+  }
+  .office .heading {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .office .dates input {
+    padding-inline: 6px;
+  }
+  .office .dates label {
+    min-width: 112px;
+  }
+  .history table {
+    font-size: 0.76rem;
+  }
+  .heroLabel {
+    max-width: 95%;
+  }
+}

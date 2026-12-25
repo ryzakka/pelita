@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X, Clock3, FileDown, MapPin } from "lucide-react";
-import { clock, format, labels, dayOf } from "./data";
+import { clock, format, labels, dayOf, photosFor, modes, absent } from "./data";
 export const shortDate = (day) =>
   format(day, { day: "numeric", month: "short", year: "numeric" });
 export function Modal({ children, close, busy }) {
@@ -63,8 +63,63 @@ function Coordinates({ gps }) {
   if (!gps) return <>Lokasi tidak tercatat</>;
   return (
     <>
+      {gps.office && (
+        <>
+          <strong>
+            {gps.office} · {gps.distance} m
+          </strong>
+          <br />
+        </>
+      )}
       {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)} · ±{gps.accuracy} m
     </>
+  );
+}
+function AttendanceDetail({ row, close }) {
+  const [photos, setPhotos] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!absent(row.mode))
+      photosFor(row)
+        .then(setPhotos)
+        .catch((e) => setError(e.message));
+  }, [row]);
+  return (
+    <Modal close={close}>
+      <h2 id="modal-title">
+        {modes[row.mode] || "Kantor"} · {shortDate(row.day)}
+      </h2>
+      {row.reason && <p className="details">{row.reason}</p>}
+      {absent(row.mode) ? (
+        <p>Dilaporkan pukul {clock(row.recorded_at)} WIB</p>
+      ) : (
+        [
+          ["arrived", "arrival", "Masuk"],
+          ["departed", "departure", "Pulang"],
+        ].map(
+          ([key, prefix, title]) =>
+            row[key] && (
+              <div className="attendanceDetail" key={key}>
+                <strong>
+                  {title} · {clock(row[key])} WIB
+                </strong>
+                {row.mode !== "wfh" && (
+                  <p>
+                    <Coordinates gps={row[prefix + "_gps"]} />
+                  </p>
+                )}
+                {photos?.[prefix + "_selfie"] && (
+                  <img
+                    alt={"Selfie " + title}
+                    src={photos[prefix + "_selfie"]}
+                  />
+                )}
+              </div>
+            ),
+        )
+      )}
+      {error && <p role="alert">{error}</p>}
+    </Modal>
   );
 }
 export function History({ attendance }) {
@@ -84,13 +139,16 @@ export function History({ attendance }) {
               <th>Tanggal</th>
               <th>Masuk</th>
               <th>Pulang</th>
-              <th>GPS</th>
+              <th>Detail</th>
             </tr>
           </thead>
           <tbody>
             {attendance.map((a) => (
               <tr key={a.day}>
-                <td>{shortDate(a.day)}</td>
+                <td>
+                  {shortDate(a.day)}
+                  <small className="modeTag">{modes[a.mode] || "Kantor"}</small>
+                </td>
                 <td>
                   {clock(a.arrived)}
                   {a.late && <small className="timing">Terlambat</small>}
@@ -100,17 +158,15 @@ export function History({ attendance }) {
                   {a.early && <small className="timing">Pulang awal</small>}
                 </td>
                 <td>
-                  {a.arrival_gps || a.departure_gps ? (
-                    <button
-                      className="icon"
-                      aria-label={"Lokasi " + shortDate(a.day)}
-                      onClick={() => select(a)}
-                    >
-                      <MapPin />
-                    </button>
-                  ) : (
-                    "–"
-                  )}
+                  <button
+                    className="icon"
+                    aria-label={
+                      (a.arrival_gps ? "Lokasi " : "Detail ") + shortDate(a.day)
+                    }
+                    onClick={() => select(a)}
+                  >
+                    {a.arrival_gps ? <MapPin /> : <Clock3 />}
+                  </button>
                 </td>
               </tr>
             ))}
@@ -118,22 +174,7 @@ export function History({ attendance }) {
         </table>
       )}
       {selected && (
-        <Modal close={() => select(null)}>
-          <h2 id="modal-title">Lokasi presensi</h2>
-          <p>{shortDate(selected.day)}</p>
-          <strong>Masuk · {clock(selected.arrived)} WIB</strong>
-          <p>
-            <Coordinates gps={selected.arrival_gps} />
-          </p>
-          {selected.departed && (
-            <>
-              <strong>Pulang · {clock(selected.departed)} WIB</strong>
-              <p>
-                <Coordinates gps={selected.departure_gps} />
-              </p>
-            </>
-          )}
-        </Modal>
+        <AttendanceDetail row={selected} close={() => select(null)} />
       )}
     </section>
   );

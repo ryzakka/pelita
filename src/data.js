@@ -52,7 +52,7 @@ export async function load(owner) {
     readAll(
       owner,
       "pelita_attendance",
-      "day,arrived,departed,arrival_gps,departure_gps,late,early",
+      "owner,day,arrived,departed,arrival_gps,departure_gps,late,early,mode,reason,recorded_at",
       "day",
     ),
   ]);
@@ -132,22 +132,100 @@ export function locate() {
     );
   });
 }
-export async function record(checkOut, dayExpected) {
-  const position = await locate();
-  if (dayOf(new Date()) !== dayExpected)
-    throw Error("Hari sudah berganti. Buka ulang presensi.");
-  if (cloud)
-    return cloud
-      .rpc("pelita_clock", { check_out: checkOut, ...position })
-      .throwOnError();
+export const modes = {
+  office: "Kantor",
+  wfh: "WFH",
+  field: "Dinas luar",
+  leave: "Izin",
+  sick: "Sakit",
+};
+export const absent = (mode) => mode === "leave" || mode === "sick";
+export const defaults = {
+  opens: null,
+  closes: null,
+  grace: 0,
+  weekdays: [1, 2, 3, 4, 5, 6, 7],
+  sites: [],
+  enforce_radius: false,
+  allow_wfh: true,
+  allow_field: true,
+  require_selfie: false,
+};
+export async function officeSettings() {
+  if (!cloud) return defaults;
+  const { data } = await cloud
+    .from("pelita_office")
+    .select(Object.keys(defaults).join(","))
+    .single()
+    .throwOnError();
+  return data;
+}
+export function nearestSite(point, sites) {
+  if (!point) return;
+  const rad = (d) => (d * Math.PI) / 180;
+  return sites
+    .map((site, index) => {
+      const a =
+        Math.sin(rad(point.lat - site.lat) / 2) ** 2 +
+        Math.cos(rad(point.lat)) *
+          Math.cos(rad(site.lat)) *
+          Math.sin(rad(point.lng - site.lng) / 2) ** 2;
+      const meters = 12742000 * Math.asin(Math.sqrt(Math.min(1, a)));
+      return { ...site, index, meters, inside: meters <= site.radius_m };
+    })
+    .sort(
+      (a, b) => Number(b.inside) - Number(a.inside) || a.meters - b.meters,
+    )[0];
+}
+export async function photosFor(row) {
+  if (!cloud) return row;
+  const { data } = await cloud
+    .from("pelita_attendance")
+    .select("arrival_selfie,departure_selfie")
+    .eq("owner", row.owner)
+    .eq("day", row.day)
+    .single()
+    .throwOnError();
+  return data;
+}
+export async function record(checkOut, dayExpected, mode, note, selfie) {
+  const position = ["office", "field"].includes(mode) ? await locate() : null;
   const stamp = new Date().toISOString();
   const day = dayOf(stamp);
+  if (day !== dayExpected)
+    throw Error("Hari sudah berganti. Buka ulang presensi.");
+  if (cloud)
+    return rpc("pelita_attend", {
+      check_out: checkOut,
+      expected_day: dayExpected,
+      work_mode: mode,
+      note: note.trim(),
+      selfie,
+      lat: null,
+      lng: null,
+      accuracy: null,
+      ...position,
+    });
   await update(localKey, (state = empty) => {
     const current = state.attendance.find((a) => a.day === day);
-    if (current?.departed || !!current !== checkOut) return state;
+    if (current?.departed || absent(current?.mode) || !!current !== checkOut)
+      return state;
     const row = checkOut
-      ? { ...current, departed: stamp, departure_gps: position }
-      : { day, arrived: stamp, arrival_gps: position };
+      ? {
+          ...current,
+          departed: stamp,
+          departure_gps: position,
+          departure_selfie: selfie,
+        }
+      : {
+          day,
+          mode,
+          reason: note.trim(),
+          recorded_at: stamp,
+          arrived: absent(mode) ? null : stamp,
+          arrival_gps: position,
+          arrival_selfie: selfie,
+        };
     return {
       ...state,
       attendance: [row, ...state.attendance.filter((a) => a.day !== day)],

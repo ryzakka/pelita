@@ -1,3 +1,4 @@
+import { Presence, ClockDialog } from "./Attendance";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -10,8 +11,6 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
-  LogIn,
-  LogOut,
   HardDrive,
   Cloud,
   Trash2,
@@ -51,7 +50,7 @@ import {
   removeEntry,
   fullEntry,
   compress,
-  record,
+  officeSettings,
 } from "./data";
 
 const pages = {
@@ -334,39 +333,6 @@ function Editor({ entry, today, close, run, busy, error }) {
   );
 }
 
-function Presence({ today, now, attendance, open, busy }) {
-  const row = attendance.find((a) => a.day === today);
-  return (
-    <section className="hero">
-      <div className="heroLabel">
-        <span className="dot" />
-        Presensi hari ini
-      </div>
-      <div className="time">
-        {clock(now)} <span>WIB</span>
-      </div>
-      <div className="times">
-        Masuk <b>{clock(row?.arrived)}</b>
-        <i /> Pulang <b>{clock(row?.departed)}</b>
-      </div>
-      {row?.departed ? (
-        <div className="done">
-          <Check />
-          Presensi selesai
-        </div>
-      ) : (
-        <button
-          className="primary"
-          disabled={busy}
-          onClick={() => open({ checkOut: !!row, day: today })}
-        >
-          {row ? <LogOut /> : <LogIn />}Presensi {row ? "pulang" : "masuk"}
-        </button>
-      )}
-    </section>
-  );
-}
-
 function Week({ day, setDay, entries }) {
   const monday = shift(day, -((new Date(day).getUTCDay() + 6) % 7));
   return (
@@ -502,18 +468,27 @@ function Entries({ kind, entries, open, day, setDay, today, home, go }) {
 
 function Dashboard({ email, userId, profile, setProfile }) {
   const [office, setOffice] = useState(null);
-  useEffect(() => {
-    if (cloud)
-      cloud
-        .from("pelita_office")
-        .select("opens,closes,radius_m")
-        .single()
-        .then(({ data }) => setOffice(data));
-  }, []);
-
   const [page, go] = useState("home");
   const [now, tick] = useState(new Date());
   const today = dayOf(now);
+  useEffect(() => {
+    let alive = true;
+    function refresh() {
+      officeSettings()
+        .then((v) => {
+          if (alive) setOffice(v);
+        })
+        .catch((e) => {
+          if (alive) setError(e.message);
+        });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [today, page]);
   const [day, setDay] = useState(today);
   const [data, setData] = useState(null);
   const [modal, setModal] = useState(null);
@@ -661,21 +636,8 @@ function Dashboard({ email, userId, profile, setProfile }) {
               </div>
             )}
             {(home || page === "presence") && (
-              <Presence {...shared} now={now} busy={busy} />
+              <Presence {...shared} now={now} busy={busy} office={office} />
             )}
-            {(home || page === "presence") &&
-              (office?.opens || office?.radius_m) && (
-                <p className="officeNote">
-                  {office.opens &&
-                    "Jam kerja " +
-                      office.opens.slice(0, 5) +
-                      "–" +
-                      office.closes.slice(0, 5) +
-                      " WIB. "}
-                  {office.radius_m &&
-                    "Radius kantor " + office.radius_m + " m."}
-                </p>
-              )}
             <div className={home ? "grid" : "single"}>
               {(home || page === "log") && <Entries kind="log" {...shared} />}
               {(home || page === "agenda") && (
@@ -703,39 +665,7 @@ function Dashboard({ email, userId, profile, setProfile }) {
         ) : modal.kind ? (
           <Editor entry={modal} {...{ today, close, run, busy, error }} />
         ) : (
-          <Modal {...{ close, busy }}>
-            <h2 id="modal-title">
-              Presensi {modal.checkOut ? "pulang" : "masuk"}?
-            </h2>
-            <p>
-              {longDate(today)} · {clock(now)} WIB
-            </p>
-            <p>
-              Saat konfirmasi, PELITA meminta lokasi satu kali. Koordinat dan
-              akurasi tersimpan bersama waktu presensi.{" "}
-              {cloud
-                ? "Admin dan pembimbing yang terhubung dapat melihat lokasi ini."
-                : "Lokasi hanya tersimpan di browser ini."}
-            </p>
-            {error && <p role="alert">{error}</p>}
-            <div className="actions">
-              <button disabled={busy} onClick={close}>
-                Batal
-              </button>
-              <button
-                disabled={busy || modal.day !== today}
-                className="primary"
-                onClick={() =>
-                  run(
-                    () => record(modal.checkOut, modal.day),
-                    "Presensi tercatat",
-                  )
-                }
-              >
-                {busy ? "Mengambil lokasi…" : "Konfirmasi"}
-              </button>
-            </div>
-          </Modal>
+          <ClockDialog {...{ modal, close, busy, error, run, today }} />
         ))}
       {toast && (
         <div className="toast" role="status">

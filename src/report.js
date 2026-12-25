@@ -1,6 +1,6 @@
 import pdfMake from "pdfmake/build/pdfmake";
 import fonts from "pdfmake/build/vfs_fonts";
-import { clock, format, fullEntry, labels } from "./data";
+import { clock, format, fullEntry, labels, modes, absent } from "./data";
 
 const date = (day) =>
   format(day, { day: "numeric", month: "short", year: "numeric" });
@@ -46,7 +46,7 @@ export async function report({ email, entries, attendance, from, to, photos }) {
     },
     {
       text:
-        rows.length +
+        rows.filter((r) => !absent(r.mode)).length +
         " hari hadir     /     " +
         logs.length +
         " logbook     /     " +
@@ -60,13 +60,16 @@ export async function report({ email, entries, attendance, from, to, photos }) {
           layout: "lightHorizontalLines",
           table: {
             headerRows: 1,
-            widths: ["*", 80, 80, 140],
+            widths: ["*", 74, 74, 102],
             body: [
               ["Tanggal", "Masuk", "Pulang", "GPS masuk / pulang"].map(
                 (text) => ({ text, bold: true, color: green }),
               ),
               ...rows.map((a) => [
-                date(a.day),
+                date(a.day) +
+                  " · " +
+                  (modes[a.mode] || "Kantor") +
+                  (a.arrival_gps?.office ? "\n" + a.arrival_gps.office : ""),
                 clock(a.arrived) + (a.late ? " (terlambat)" : ""),
                 clock(a.departed) + (a.early ? " (awal)" : ""),
                 [a.arrival_gps, a.departure_gps]

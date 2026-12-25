@@ -4,7 +4,7 @@
 
 - **Beranda** menampilkan status kehadiran hari ini, tiga logbook terbaru, dan agenda harian.
 - **Logbook** menyimpan tanggal, judul, rincian, dan satu foto opsional per kegiatan. Klik catatan untuk mengedit atau menghapusnya sebelum disetujui.
-- **Presensi** mencatat satu pasang masuk dan pulang per hari kalender WIB, disertai konfirmasi dan riwayat pribadi. Belum mendukung giliran kerja lintas tengah malam.
+- **Presensi** mencatat satu jenis kehadiran per hari kerja WIB dengan konfirmasi dan riwayat pribadi. Belum mendukung giliran kerja lintas tengah malam.
 - **Jadwal** menampilkan agenda pribadi per tanggal. Gunakan panah untuk berpindah minggu, lalu pilih tanggal untuk menambah atau mengubah agenda.
 
 ## Menjalankan aplikasi
@@ -20,7 +20,7 @@ Buka alamat yang ditampilkan Vite. Tanpa kedua variabel Supabase, aplikasi berja
 
 ## Mengaktifkan Supabase
 
-1. Jalankan [skema dasar](supabase/migrations/20261224000000_pelita.sql), [bimbingan dan GPS](supabase/migrations/20261225000000_bimbingan.sql), lalu [peran dan profil](supabase/migrations/20261226000000_roles.sql) secara berurutan melalui SQL Editor. Pada instalasi lama cukup jalankan migrasi yang belum diterapkan. Pastikan penetapan kembali pembimbing lama sebelum membuka akses karena setiap profil awal menjadi pemagang.
+1. Jalankan [skema dasar](supabase/migrations/20261224000000_pelita.sql), [bimbingan dan GPS](supabase/migrations/20261225000000_bimbingan.sql), [peran dan profil](supabase/migrations/20261226000000_roles.sql), lalu [aturan presensi](supabase/migrations/20261227000000_attendance.sql) secara berurutan melalui SQL Editor. Pada instalasi lama cukup jalankan migrasi yang belum diterapkan. Pastikan penetapan kembali pembimbing lama sebelum membuka akses karena setiap profil awal menjadi pemagang.
 2. Aktifkan autentikasi email/kata sandi. Atur Site URL di Authentication sesuai URL aplikasi untuk konfirmasi email.
 3. Salin `.env.example` ke `.env.local`. Periksa `VITE_SUPABASE_URL` dan isi `VITE_SUPABASE_PUBLISHABLE_KEY` dari Project Settings → API Keys. Gunakan **publishable key**. Semua variabel VITE_ dapat dibaca pengguna aplikasi. Jangan gunakan secret key atau service_role.
 4. Mulai ulang Vite. Untuk hosting statis, tetapkan kedua variabel sebelum build. Pastikan formulir masuk muncul, buat akun, konfirmasi email jika diminta, lalu masuk. Uji satu catatan dengan dua akun berbeda untuk memeriksa isolasi data.
@@ -57,13 +57,30 @@ Admin dapat memilih pembimbing di **Pengguna → akun pemagang → Pembimbing**.
 4. Pemagang membuka **Logbook** untuk melihat status dan memilih **Kirim ulang** setelah memperbaiki catatan. Perubahan membatalkan versi sebelumnya sehingga keputusan yang memakai versi lama akan ditolak. Setelah disetujui, pemagang tidak bisa mengedit atau menghapus catatan.
 5. Pilih **Putuskan akses** atau **Akhiri bimbingan** untuk menghentikan akses selanjutnya. Tinjauan lama tetap tersimpan. Salinan yang sudah dimuat atau diunduh tidak dapat ditarik kembali.
 
-## Lokasi dan laporan
+## Pengaturan presensi
 
-- Konfirmasi masuk dan pulang meminta lokasi satu kali melalui Geolocation API. Gunakan HTTPS atau localhost, aktifkan layanan lokasi perangkat, dan izinkan akses browser. Tanpa posisi, presensi tidak disimpan.
-- Waktu Supabase memakai jam server WIB. Ikon lokasi pada riwayat menampilkan koordinat dan perkiraan akurasi dalam meter untuk pemilik, admin, dan pembimbing terhubung. Catatan lama tetap tersedia tanpa posisi. Aplikasi tidak melacak di latar belakang atau memverifikasi keaslian koordinat perangkat.
-- Admin membuka **Pengaturan** untuk menetapkan jam kerja dan lokasi kantor. Keduanya opsional dan awalnya nonaktif. Jam kerja menandai keterlambatan serta pulang awal pada presensi baru. Radius membatasi presensi masuk dan pulang berdasarkan jarak ke titik kantor. Jam kerja dan radius berlaku untuk seluruh pemagang. Periode penempatan bersifat informatif.
-- Tekan **PDF** di bagian atas halaman pribadi atau pada logbook pemagang dalam dashboard pembimbing. Pilih periode dan, bila perlu, sertakan foto (maksimal 30 logbook per ekspor dengan foto). PDF memuat email, rincian logbook, keputusan, catatan, jam presensi dan status ketersediaan GPS tanpa koordinat. Simpan berkas secara pribadi.
-- Mode lokal mendukung GPS dan PDF. Bimbingan memerlukan dua akun daring.
+Admin dan super admin membuka **Pengaturan**. Aturan berlaku untuk seluruh pemagang. Periode penempatan di profil bersifat informatif.
+
+1. Pilih **Sen–Jum**, **Sen–Sab**, **Setiap hari**, atau ketuk hari satu per satu. Hari berwarna hijau menerima presensi. Awalnya semua hari aktif. Masukkan kedua jam dalam WIB atau kosongkan keduanya untuk mematikan penanda terlambat dan pulang awal. Toleransi masuk berkisar 0–240 menit, awalnya 0. Misalnya dengan jam masuk 08.00 dan toleransi 10 menit, status terlambat dimulai pukul 08.11 WIB.
+2. Tekan **Tambah lokasi**, isi nama, lalu ketuk peta, geser pin, isi koordinat, atau pilih **Gunakan lokasi saya** saat berada di kantor. Tentukan radius dalam meter untuk tiap lokasi. Nilai awal pada formulir adalah 100 m. Ulangi untuk kantor lain, hingga 50 titik. Aktifkan **Batasi presensi kantor sesuai radius** untuk mewajibkan posisi di dalam salah satu lingkaran saat masuk dan pulang. Migrasi mempertahankan titik dan pembatasan lama jika ada.
+3. Tentukan apakah selfie wajib serta apakah WFH dan dinas luar boleh dipilih sendiri. Pada instalasi baru ketiganya aktif. Untuk kantor dengan pembatasan radius sebelum migrasi, WFH dan dinas luar perlu diaktifkan secara eksplisit. Tekan **Simpan pengaturan** dan konfirmasi.
+
+## Presensi dan privasi
+
+Buka **Presensi masuk**, pilih jenis kehadiran dan konfirmasi. PELITA mencatat laporan pemagang secara langsung. Pengajuan izin dan sakit tidak melalui persetujuan. Supabase memeriksa aturan dan waktu WIB di server. Presensi pulang mengikuti jenis saat masuk pada tanggal yang sama.
+
+| Jenis | GPS | Keterangan | Selfie masuk dan pulang |
+| --- | --- | --- | --- |
+| Kantor | Wajib, mengikuti aturan radius | Tidak perlu | Sesuai pengaturan |
+| WFH | Tidak diminta | Kegiatan | Sesuai pengaturan |
+| Dinas luar | Wajib, bebas radius | Kegiatan | Sesuai pengaturan |
+| Izin atau sakit | Tidak diminta | Alasan singkat tanpa rincian medis | Tidak perlu, tanpa presensi pulang |
+
+- Gunakan HTTPS atau localhost serta izinkan akses kamera atau lokasi sesuai kebutuhan. **Cek posisi saya** menampilkan pratinjau. Koordinat dan akurasi diambil ulang saat konfirmasi. Jika radius bertumpang tindih, sistem memilih titik terdekat di antara kantor yang mencakup posisi tersebut. Peta Leaflet memuat gambar wilayah yang ditampilkan dari OpenStreetMap melalui browser. GPS dan perhitungan jarak tetap berfungsi bila gambar gagal dimuat.
+- **Buka kamera → Ambil foto** mengambil selfie JPEG dengan sisi terpanjang 640 piksel. Periksa pratinjau sebelum mengirim. Pemilik, admin, dan pembimbing terhubung dapat membuka detail presensi termasuk selfie, keterangan, serta lokasi yang dicatat. Aplikasi tidak melacak di latar belakang, mengenali wajah, atau memverifikasi keaslian GPS perangkat.
+- Izin dan sakit muncul di riwayat dan tidak dihitung sebagai hari hadir. Daftar pemagang menunjukkan jenis kehadiran hari ini.
+- Tekan **PDF** di bagian atas halaman pribadi atau pada logbook pemagang dalam dashboard pembimbing. Pilih periode dan, bila perlu, sertakan foto (maksimal 30 logbook per ekspor dengan foto). PDF memuat email, rincian logbook, keputusan, catatan, jenis dan jam presensi serta status ketersediaan GPS. Koordinat, selfie dan alasan ketidakhadiran tidak disertakan. Simpan berkas secara pribadi.
+- Mode lokal mendukung GPS, selfie opsional dan PDF. Pengaturan kantor memerlukan akun admin daring. Bimbingan memerlukan dua akun daring.
 
 ## Validasi dan build
 

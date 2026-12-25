@@ -117,3 +117,65 @@ test("PDF berisi logbook dengan foto", async ({ page }) => {
   expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
   expect(bytes.includes(Buffer.from("/Subtype /Image"))).toBeTruthy();
 });
+
+for (const [key, title] of [
+  ["leave", "Izin"],
+  ["sick", "Sakit"],
+]) {
+  test(title + " tanpa kamera dan GPS", async ({ page }) => {
+    await page.context().grantPermissions([]);
+    await button(page, "Presensi masuk").click();
+    await page.getByLabel("Jenis kehadiran").selectOption(key);
+    await expect(button(page, "Buka kamera")).toHaveCount(0);
+    await expect(button(page, "Cek posisi saya")).toHaveCount(0);
+    await button(page, "Konfirmasi").click();
+    await expect(page.getByRole("alert")).toContainText("keterangan");
+    await page.getByLabel("Keterangan").fill("Keperluan pribadi");
+    await button(page, "Konfirmasi").click();
+    await expect(page.getByText(title + " tercatat")).toBeVisible();
+    await page.reload();
+    await button(page, "Presensi").click();
+    await expect(button(page, "Presensi pulang")).toHaveCount(0);
+    await page.getByRole("button", { name: /Detail / }).click();
+    await expect(page.getByText("Keperluan pribadi")).toBeVisible();
+  });
+}
+
+test("WFH menyimpan selfie kamera dan tidak meminta lokasi", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["camera"]);
+  await button(page, "Presensi masuk").click();
+  await page.getByLabel("Jenis kehadiran").selectOption("wfh");
+  await page.getByLabel("Keterangan").fill("Siapkan dokumentasi");
+  await expect(button(page, "Cek posisi saya")).toHaveCount(0);
+  await button(page, "Buka kamera").click();
+  await button(page, "Ambil foto").click();
+  await expect(page.getByAltText("Pratinjau selfie")).toBeVisible();
+  await button(page, "Konfirmasi").click();
+  await button(page, "Presensi pulang").click();
+  await expect(page.getByLabel("Jenis kehadiran")).toHaveCount(0);
+  await button(page, "Konfirmasi").click();
+  await expect(page.getByText("Presensi selesai")).toBeVisible();
+  await button(page, "Presensi").click();
+  await page.getByRole("button", { name: /Detail / }).click();
+  await expect(page.getByAltText("Selfie Masuk")).toBeVisible();
+});
+
+test("Dinas luar menampilkan titik pada peta dan GPS", async ({ page }) => {
+  await page.context().grantPermissions(["geolocation"]);
+  await page
+    .context()
+    .setGeolocation({ latitude: -6.2, longitude: 106.8, accuracy: 5 });
+  await page.route("https://tile.openstreetmap.org/**", (route) =>
+    route.abort(),
+  );
+  await button(page, "Presensi masuk").click();
+  await page.getByLabel("Jenis kehadiran").selectOption("field");
+  await page.getByLabel("Keterangan").fill("Pendataan");
+  await button(page, "Cek posisi saya").click();
+  await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(1);
+  await expect(page.getByText(/Peta dasar gagal/)).toBeVisible();
+  await button(page, "Konfirmasi").click();
+  await expect(page.getByText(/Presensi hari ini · Dinas luar/)).toBeVisible();
+});

@@ -252,3 +252,119 @@ test("Peran, penempatan, jam kerja, radius, evaluasi, dan penonaktifan", async (
   assert.equal((await rows("select * from pelita_attendance")).length, 0);
   await assert.rejects(clock(), /Khusus/);
 });
+
+test("Aturan presensi multi lokasi, hari kerja, bukti, dan rekap", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`create role anon;create role authenticated; create schema auth;
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+ create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid')::uuid$$;
+ grant usage on schema auth to authenticated;`);
+  const migrate = async (file) =>
+    db.exec(await readFile("supabase/migrations/" + file + ".sql", "utf8"));
+  for (const file of [
+    "20261224000000_pelita",
+    "20261225000000_bimbingan",
+    "20261226000000_roles",
+  ])
+    await migrate(file);
+  await db.exec("update pelita_office set lat=0,lng=0,radius_m=80");
+  await migrate("20261227000000_attendance");
+  const [admin, ...users] = Array.from({ length: 8 }, () =>
+    crypto.randomUUID(),
+  );
+  for (const id of [admin, ...users])
+    await db.query("insert into auth.users values($1,$2,now())", [
+      id,
+      id + "@example.com",
+    ]);
+  await db.query("update profiles set role='admin' where id=$1", [admin]);
+  const as = (id) => db.exec(`set role authenticated; set test.uid='${id}'`);
+  const one = async (q) => (await db.query(q)).rows[0];
+  await as(admin);
+  assert.equal(
+    (await one("select sites from pelita_office")).sites[0].radius_m,
+    80,
+  );
+  await assert.rejects(
+    db.exec("update pelita_office set sites='[]'"),
+    /require_sites/,
+  );
+  await assert.rejects(
+    db.exec("update pelita_office set sites='[{}]'"),
+    /check constraint/,
+  );
+  await db.exec(`update pelita_office set sites='[{"name":"A","lat":0,"lng":0,"radius_m":20},{"name":"B","lat":0,"lng":0.003,"radius_m":300}]',
+ weekdays=array[1+(extract(isodow from now() at time zone 'Asia/Jakarta')::integer % 7)]`);
+  const photo =
+    "data:image/jpeg;base64," +
+    Buffer.from([255, 216, 255, ...Array(128).fill(0), 255, 217]).toString(
+      "base64",
+    );
+  const attend = (
+    mode,
+    exit = false,
+    lng = 0.001,
+    proof = photo,
+    note = "Tugas",
+  ) =>
+    db.query(
+      "select pelita_attend($1,(now() at time zone 'Asia/Jakarta')::date,$2,$3,0,$4,10,$5)",
+      [exit, mode, note, lng, proof],
+    );
+  await assert.rejects(attend("office"), /pemagang/);
+  await as(users[0]);
+  await assert.rejects(attend("office"), /hari kerja/);
+  await as(admin);
+  await db.exec(
+    "update pelita_office set weekdays=array[1,2,3,4,5,6,7],opens='00:00',closes='23:59',grace=10,allow_wfh=true,allow_field=true",
+  );
+  await as(users[0]);
+  await assert.rejects(attend("office", false, 0.1), /radius/);
+  await assert.rejects(attend("office", false, 0, null), /selfie/);
+  await assert.rejects(attend("office", false, 0, "invalid"), /Foto/);
+  await attend("office");
+  await assert.rejects(attend("wfh", true), /tidak sesuai/);
+  await assert.rejects(attend("office", true, 1), /radius/);
+  await attend("office", true, 0);
+  const row = await one(
+    "select *,date_trunc('minute',arrived at time zone 'Asia/Jakarta')::time>'00:10'::time expected from pelita_attendance",
+  );
+  assert.equal(row.arrival_gps.office, "B");
+  assert.equal(row.departure_gps.office, "A");
+  assert.equal(row.late, row.expected);
+  assert.equal(row.departure_selfie, photo);
+  for (const [i, mode] of ["wfh", "field", "leave", "sick"].entries()) {
+    await as(users[i + 1]);
+    const away = i >= 2;
+    await assert.rejects(attend(mode, false, 1, photo, " "), /keterangan/);
+    await attend(mode, false, 1, away ? null : photo);
+    if (away) await assert.rejects(attend(mode, true), /tidak sesuai/);
+    else await attend(mode, true, 1);
+    const record = await one("select * from pelita_attendance");
+    assert.equal(!!record.arrival_gps, mode === "field");
+    assert.equal(!!record.arrived, !away);
+    assert.equal(!!record.arrival_selfie, !away);
+    await assert.rejects(attend("sick"), /sudah tercatat/);
+  }
+  await as(admin);
+  const rec = await one(
+    "select sum(days) total,count(*) filter(where present) as present from pelita_directory()",
+  );
+  assert.equal(Number(rec.total), 3);
+  assert.equal(Number(rec.present), 3);
+  const { today } = await one(
+    "select array_agg(today_mode order by today_mode) today from pelita_directory() where today_mode is not null",
+  );
+  assert.deepEqual(today, ["field", "leave", "office", "sick", "wfh"]);
+  await db.exec("update pelita_office set allow_wfh=false,allow_field=false");
+  await as(users[6]);
+  await assert.rejects(attend("wfh"), /dinonaktifkan/);
+  await assert.rejects(attend("field"), /dinonaktifkan/);
+  await assert.rejects(
+    db.exec("select pelita_clock(false,0,0,1)"),
+    /does not exist/,
+  );
+  await db.exec("set role anon");
+  await assert.rejects(attend("office"), /permission denied/);
+});

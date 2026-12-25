@@ -1,3 +1,4 @@
+import Office from "./Office";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Users,
@@ -9,7 +10,6 @@ import {
   LayoutGrid,
   Settings2,
   Send,
-  MapPin,
   Search,
   NotebookPen,
   ArrowLeft,
@@ -17,7 +17,7 @@ import {
   Clock3,
   ShieldCheck,
 } from "lucide-react";
-import { cloud, dayOf, format, locate, rpc, unlink } from "./data";
+import { cloud, dayOf, format, modes, rpc, unlink } from "./data";
 import { Student, Invitation } from "./Mentoring";
 import { Account, roles, Placement, ProfileFields } from "./Account";
 import { Modal } from "./components";
@@ -165,176 +165,6 @@ function Manager({ target, mentors, superUser, close, refresh }) {
   );
 }
 
-function Office() {
-  const [values, setValues] = useState(null);
-  const [hours, setHours] = useState(false);
-  const [zone, setZone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    cloud
-      .from("pelita_office")
-      .select("*")
-      .single()
-      .then(({ data, error }) => {
-        if (error) return setError(error.message);
-        setHours(!!data.opens);
-        setZone(!!data.radius_m);
-        setValues(data);
-      });
-  }, []);
-  async function useLocation() {
-    setError("");
-    setBusy(true);
-    setSaved(false);
-    try {
-      const { lat, lng } = await locate();
-      setValues({ ...values, lat, lng });
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function save(e) {
-    e.preventDefault();
-    const form = new FormData(e.target);
-    const opens = form.get("opens"),
-      closes = form.get("closes");
-    if (hours && opens >= closes)
-      return setError("Jam pulang harus setelah jam masuk.");
-    if (!window.confirm("Terapkan pengaturan ini untuk semua pemagang?"))
-      return;
-    setBusy(true);
-    setError("");
-    const { error } = await cloud
-      .from("pelita_office")
-      .update({
-        opens,
-        closes,
-        radius_m: zone ? Number(form.get("radius")) : null,
-        lat: zone ? Number(values.lat) : null,
-        lng: zone ? Number(values.lng) : null,
-      })
-      .eq("singleton", true)
-      .select()
-      .single();
-    setBusy(false);
-    if (error) return setError(error.message);
-    setSaved(true);
-  }
-  if (!values) return <p>{error || "Memuat pengaturan…"}</p>;
-  return (
-    <form
-      className="card office"
-      onSubmit={save}
-      onChange={() => {
-        setSaved(false);
-        setError("");
-      }}
-    >
-      <fieldset disabled={busy}>
-        <h2>
-          <Clock3 />
-          Jam kerja · WIB
-        </h2>
-        <label className="consent">
-          <input
-            type="checkbox"
-            checked={hours}
-            onChange={(e) => setHours(e.target.checked)}
-          />
-          Tandai terlambat dan pulang awal
-        </label>
-        {hours && (
-          <div className="dates">
-            <label>
-              Jam masuk
-              <input
-                type="time"
-                name="opens"
-                required
-                defaultValue={values.opens?.slice(0, 5)}
-              />
-            </label>
-            <label>
-              Jam pulang
-              <input
-                type="time"
-                name="closes"
-                required
-                defaultValue={values.closes?.slice(0, 5)}
-              />
-            </label>
-          </div>
-        )}
-        <p>
-          Penanda berlaku untuk presensi baru. Pemagang tetap bisa mencatat
-          waktu di luar jam kerja.
-        </p>
-        <hr />
-        <h2>
-          <MapPin />
-          Lokasi kantor
-        </h2>
-        <label className="consent">
-          <input
-            type="checkbox"
-            checked={zone}
-            onChange={(e) => setZone(e.target.checked)}
-          />
-          Batasi presensi dengan radius GPS
-        </label>
-        {zone && (
-          <>
-            <button className="add" type="button" onClick={useLocation}>
-              <MapPin />
-              Gunakan lokasi saya
-            </button>
-            <div className="dates">
-              {["lat", "lng"].map((key, i) => (
-                <label key={key}>
-                  {i ? "Bujur" : "Lintang"}
-                  <input
-                    type="number"
-                    min={i ? -180 : -90}
-                    max={i ? 180 : 90}
-                    step="any"
-                    value={values[key] ?? ""}
-                    onChange={(e) =>
-                      setValues({ ...values, [key]: e.target.value })
-                    }
-                    required
-                  />
-                </label>
-              ))}
-            </div>
-            <label>
-              Radius (meter)
-              <input
-                name="radius"
-                type="number"
-                min="1"
-                max="100000"
-                required
-                defaultValue={values.radius_m}
-              />
-            </label>
-          </>
-        )}
-        <p>
-          Jika aktif, server menolak presensi masuk dan pulang di luar radius.
-          Pastikan titik ini berada di kantor sebelum menyimpan.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        {saved && <p role="status">Pengaturan tersimpan</p>}
-        <button className="primary">Simpan pengaturan</button>
-      </fieldset>
-    </form>
-  );
-}
-
 const basePages = {
   home: ["Beranda", LayoutGrid],
   students: ["Pemagang", GraduationCap],
@@ -465,7 +295,9 @@ export default function Staff({ profile, email, setProfile, Brand }) {
                   : "Belum verifikasi"
               : [
                   p.divisi || "Belum ada divisi",
-                  p.present ? "Hadir hari ini" : p.days + " hari hadir",
+                  p.today_mode
+                    ? modes[p.today_mode] + " hari ini"
+                    : p.days + " hari hadir",
                 ].join(" · ")}
           </small>
         </span>
