@@ -12,24 +12,27 @@ import { Logout, roles } from "./Account";
 import "./login.css";
 
 const portals = {
-  magang: {
-    title: "Pemagang & Pembimbing",
-    description: "Logbook, presensi, dan bimbingan",
+  pemagang: {
+    title: "Portal Pemagang",
+    description: "Catat kegiatan, isi presensi, dan atur jadwal magang.",
     icon: GraduationCap,
-    heading: "Masuk ke portal magang",
-    hint: "Untuk pemagang dan pembimbing.",
+    hint: "Masuk dengan akun pemagangmu.",
+    roles: ["pemagang"],
   },
-  admin: {
-    title: "Admin",
-    description: "Kelola pengguna dan presensi",
+  pengelola: {
+    title: "Portal Pengelola",
+    description: "Untuk pembimbing, admin, dan super admin.",
     icon: ShieldCheck,
-    heading: "Masuk sebagai admin",
-    hint: "Khusus akun admin dan super admin.",
+    hint: "Untuk pembimbing, admin, dan super admin.",
+    roles: ["pembimbing", "admin", "super_admin"],
   },
 };
 
 function selectedPortal() {
   const id = new URLSearchParams(location.search).get("portal");
+  // Pertahankan tautan lama yang sudah dibagikan.
+  if (id === "magang") return "pemagang";
+  if (id === "admin") return "pengelola";
   return Object.hasOwn(portals, id) ? id : null;
 }
 
@@ -70,7 +73,7 @@ function Options() {
       </div>
       <p className="welcomeSwitch">
         Belum punya akun?{" "}
-        <a href="?portal=magang&daftar=1">Daftar sebagai pemagang</a>
+        <a href="?portal=pemagang&daftar=1">Daftar sebagai pemagang</a>
       </p>
     </>
   );
@@ -78,7 +81,7 @@ function Options() {
 
 function Credentials({ portal }) {
   const signup =
-    portal === "magang" &&
+    portal === "pemagang" &&
     new URLSearchParams(location.search).get("daftar") === "1";
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -120,7 +123,7 @@ function Credentials({ portal }) {
       <a className="portalBack" href={import.meta.env.BASE_URL}>
         <ArrowLeft /> Pilih akses
       </a>
-      <h1>{signup ? "Daftar sebagai pemagang" : portals[portal].heading}</h1>
+      <h1>{signup ? "Daftar sebagai pemagang" : portals[portal].title}</h1>
       <p>
         {signup
           ? "Gunakan email aktif untuk konfirmasi akun."
@@ -163,16 +166,16 @@ function Credentials({ portal }) {
           <ArrowRight />
         </button>
       </form>
-      {portal === "magang" && (
+      {portal === "pemagang" && (
         <p className="welcomeSwitch">
           {signup ? (
             <>
-              Sudah punya akun? <a href="?portal=magang">Masuk</a>
+              Sudah punya akun? <a href="?portal=pemagang">Masuk</a>
             </>
           ) : (
             <>
               Belum punya akun?{" "}
-              <a href="?portal=magang&daftar=1">Daftar sebagai pemagang</a>
+              <a href="?portal=pemagang&daftar=1">Daftar sebagai pemagang</a>
             </>
           )}
         </p>
@@ -193,12 +196,9 @@ export function Login({ Brand }) {
 // The URL only selects a sign-in screen. The active profile controls access.
 export function PortalGate({ Brand, role, children }) {
   const selected = selectedPortal();
-  const actual =
-    role === "admin" || role === "super_admin"
-      ? "admin"
-      : role === "pemagang" || role === "pembimbing"
-        ? "magang"
-        : null;
+  const actual = Object.keys(portals).find((id) =>
+    portals[id].roles.includes(role),
+  );
   if (actual && (!selected || actual === selected)) return children;
   return (
     <Welcome Brand={Brand}>
@@ -210,7 +210,7 @@ export function PortalGate({ Brand, role, children }) {
             portal yang sesuai atau keluar untuk memakai akun lain.
           </p>
           <a className="primary" href={"?portal=" + actual}>
-            Buka portal {actual}
+            Buka {portals[actual].title}
             <ArrowRight />
           </a>
         </>

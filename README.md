@@ -31,8 +31,10 @@ Data lokal tidak otomatis dipindahkan ke akun. Foto dikompresi di browser menjad
 
 Di halaman awal versi Supabase, pilih jalur masuk sesuai akun.
 
-- [Admin](https://ryzakka.github.io/pelita/?portal=admin) untuk admin dan super admin. Gunakan email dan kata sandi akun yang sudah diberi peran tersebut. Pendaftaran admin tidak tersedia.
-- [Pemagang & Pembimbing](https://ryzakka.github.io/pelita/?portal=magang) untuk kegiatan magang dan bimbingan. Pendaftaran mandiri selalu membuat akun pemagang. Admin dapat menetapkan peran pembimbing setelah verifikasi email.
+- [Portal Pemagang](https://ryzakka.github.io/pelita/?portal=pemagang) untuk login dan pendaftaran mandiri pemagang.
+- [Portal Pengelola](https://ryzakka.github.io/pelita/?portal=pengelola) untuk login pembimbing, admin, dan super admin. Tidak ada pendaftaran mandiri di portal ini. Setelah verifikasi email, admin dapat menetapkan pembimbing dan super admin dapat menetapkan admin.
+
+Tautan lama `?portal=magang` membuka Portal Pemagang dan `?portal=admin` membuka Portal Pengelola. Pembimbing yang memakai tautan magang lama dapat berpindah ke Portal Pengelola setelah masuk.
 
 Jika salah memilih, gunakan tombol untuk melanjutkan ke portal yang sesuai atau keluar untuk berganti akun. PELITA memeriksa profil aktif dari Supabase sebelum membuka dashboard. Parameter URL hanya menentukan tampilan masuk. Sesi yang sudah aktif tetap dapat membuka dashboard dari alamat utama.
 

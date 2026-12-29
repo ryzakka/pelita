@@ -56,7 +56,7 @@ test("Build Pages memuat formulir akun dan mengarahkan konfirmasi ke /pelita/", 
   await page.goto(origin + "/pelita/");
   await page.getByText("Masuk ke PELITA").waitFor();
   assert.equal(await page.getByText("Mode lokal").count(), 0);
-  await page.getByRole("link", { name: /Pemagang & Pembimbing/ }).tap();
+  await page.getByRole("link", { name: /^Portal Pemagang/ }).tap();
   await page.getByRole("link", { name: "Daftar sebagai pemagang" }).tap();
   await page.getByLabel("Email").fill("uji@example.org");
   await page.getByLabel("Kata sandi", { exact: true }).fill("hanya-simulasi");
@@ -129,8 +129,8 @@ test("Admin menetapkan hari, toleransi dan dua radius pada peta di ponsel", asyn
   await page.goto(origin + "/pelita/");
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("link", { name: /^Admin/ }).click();
-  await page.getByText("Masuk sebagai admin").waitFor();
+  await page.getByRole("link", { name: /^Portal Pengelola/ }).click();
+  await page.getByText("Portal Pengelola").waitFor();
   assert.equal(await page.getByText(/Daftar/).count(), 0);
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Kata sandi", { exact: true }).fill("hanya-simulasi");
@@ -178,10 +178,10 @@ test("Admin menetapkan hari, toleransi dan dua radius pada peta di ponsel", asyn
 });
 
 for (const [role, portal, destination] of [
-  ["super_admin", "admin", "Dashboard admin"],
-  ["admin", "admin", "Dashboard admin"],
-  ["pembimbing", "magang", "Dashboard pembimbing"],
-  ["pemagang", "magang", "Tambah logbook"],
+  ["super_admin", "pengelola", "Dashboard admin"],
+  ["admin", "pengelola", "Dashboard admin"],
+  ["pembimbing", "pengelola", "Dashboard pembimbing"],
+  ["pemagang", "pemagang", "Tambah logbook"],
 ]) {
   test(`Portal mengikuti profil ${role}, termasuk saat salah pilih dan keluar`, async (t) => {
     const page = await browser.newPage();
@@ -222,26 +222,37 @@ for (const [role, portal, destination] of [
           return route.abort();
       }
     });
-    const wrong = portal === "admin" ? "magang" : "admin";
+    const wrong = portal === "pengelola" ? "pemagang" : "pengelola";
     const base = origin + "/pelita/";
     await page.goto(base + "?portal=" + wrong + "&daftar=1");
-    if (wrong === "magang")
+    if (wrong === "pemagang")
       await page.getByRole("link", { name: "Masuk", exact: true }).click();
-    else await page.getByText("Masuk sebagai admin").waitFor();
+    else await page.getByText("Portal Pengelola").waitFor();
     await page.getByLabel("Email").fill(user.email);
     await page.getByLabel("Kata sandi", { exact: true }).fill("hanya-simulasi");
     await page.getByRole("button", { name: "Masuk", exact: true }).click();
     await page.getByText("Akses tidak sesuai").waitFor();
     assert.deepEqual(requests, ["/auth/v1/token", "/rest/v1/profiles"]);
     assert.equal(await page.locator("nav").count(), 0);
-    await page.getByRole("link", { name: "Buka portal " + portal }).click();
+    await page
+      .getByRole("link", {
+        name:
+          portal === "pemagang"
+            ? "Buka Portal Pemagang"
+            : "Buka Portal Pengelola",
+      })
+      .click();
     await page.getByText(destination, { exact: true }).waitFor();
     assert.equal(page.url(), base + "?portal=" + portal);
     assert.equal(
       await page
         .getByRole("button", { name: "Pengaturan", exact: true })
         .count(),
-      portal === "admin" ? 1 : 0,
+      role === "admin" || role === "super_admin" ? 1 : 0,
+    );
+    assert.equal(
+      await page.getByRole("button", { name: "Undangan", exact: true }).count(),
+      role === "pembimbing" ? 1 : 0,
     );
     // Sesi tersedia ketika kembali dari tautan konfirmasi atau membuka alamat utama.
     await page.goto(base);
@@ -256,3 +267,25 @@ for (const [role, portal, destination] of [
     assert.deepEqual(errors, []);
   });
 }
+
+test("Tautan lama tetap berlaku dan pengelola tidak bisa mendaftar lewat URL", async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  page.setDefaultTimeout(6000);
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  const base = origin + "/pelita/?portal=";
+  for (const portal of ["admin", "pengelola"]) {
+    await page.goto(base + portal + "&daftar=1");
+    await page.getByRole("heading", { name: "Portal Pengelola" }).waitFor();
+    assert.equal(await page.getByText(/Daftar/).count(), 0);
+  }
+  await page.goto(base + "magang");
+  await page.getByRole("heading", { name: "Portal Pemagang" }).waitFor();
+  await page.getByRole("link", { name: "Daftar sebagai pemagang" }).click();
+  await page.getByRole("button", { name: "Daftar", exact: true }).waitFor();
+  assert.equal(page.url(), base + "pemagang&daftar=1");
+});
