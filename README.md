@@ -29,6 +29,13 @@ Data lokal tidak otomatis dipindahkan ke akun. Foto dikompresi di browser menjad
 
 ## Akun dan peran
 
+Di halaman awal versi Supabase, pilih jalur masuk sesuai akun.
+
+- [Admin](https://ryzakka.github.io/pelita/?portal=admin) untuk admin dan super admin. Gunakan email dan kata sandi akun yang sudah diberi peran tersebut. Pendaftaran admin tidak tersedia.
+- [Pemagang & Pembimbing](https://ryzakka.github.io/pelita/?portal=magang) untuk kegiatan magang dan bimbingan. Pendaftaran mandiri selalu membuat akun pemagang. Admin dapat menetapkan peran pembimbing setelah verifikasi email.
+
+Jika salah memilih, gunakan tombol untuk melanjutkan ke portal yang sesuai atau keluar untuk berganti akun. PELITA memeriksa profil aktif dari Supabase sebelum membuka dashboard. Parameter URL hanya menentukan tampilan masuk. Sesi yang sudah aktif tetap dapat membuka dashboard dari alamat utama.
+
 Setiap akun baru memperoleh peran **Pemagang** melalui trigger Supabase. Pemilik instalasi baru perlu menetapkan satu super admin melalui SQL Editor dengan ID akun yang telah diverifikasi di Authentication. Periksa identitas pemilik terlebih dahulu. Ganti placeholder berikut dengan UUID milik akun tersebut.
 
 ```sql
@@ -102,4 +109,4 @@ Alamat PELITA adalah [ryzakka.github.io/pelita](https://ryzakka.github.io/pelita
 - Jalankan `npm run build:pages` lalu `npm run preview -- --mode pages` untuk menguji hasil build di jalur `/pelita/`. Build ini berhenti jika konfigurasi tidak lengkap.
 - Dari checkout bersih dengan akses tulis ke origin, jalankan `npm run deploy:pages` (memerlukan Bash dan Git). Perintah ini membuat build versi akun dan mengirim isi `dist/` ke cabang `gh-pages` yang sudah ada. Periksa status **pages build and deployment** di GitHub Actions sebelum menguji URL di HP.
 
-Pengujian GitHub Pages dalam `npm test` memakai respons tiruan untuk memeriksa halaman daftar akun dan URL konfirmasi. Uji koneksi ke proyek asli secara terpisah.
+Pengujian GitHub Pages dalam `npm test` memakai respons tiruan untuk memeriksa pilihan portal, akses sesuai peran, pendaftaran akun, dan URL konfirmasi. Uji koneksi ke proyek asli secara terpisah.

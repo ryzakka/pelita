@@ -38,6 +38,7 @@ import Mentoring from "./Mentoring";
 import "./mentoring.css";
 import { Gate, Account, Placement } from "./Account";
 import Staff from "./Staff";
+import { Login, PortalGate } from "./Login";
 import "./staff.css";
 import {
   cloud,
@@ -75,75 +76,6 @@ function Brand() {
       <img src={import.meta.env.BASE_URL + "sun.svg"} alt="" width="42" />
       PELITA
     </div>
-  );
-}
-
-function Login() {
-  const [signup, setSignup] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  async function submit(event) {
-    event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.target));
-    setBusy(true);
-    try {
-      const { error, data } = signup
-        ? await cloud.auth.signUp({
-            ...values,
-            options: {
-              emailRedirectTo: new URL(
-                import.meta.env.BASE_URL,
-                location.origin,
-              ).href,
-            },
-          })
-        : await cloud.auth.signInWithPassword(values);
-      if (error) throw error;
-      if (!data.session)
-        setNotice("Periksa email untuk mengonfirmasi pendaftaran, lalu masuk.");
-    } catch (e) {
-      setNotice(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <main className="login">
-      <form className="card" onSubmit={submit}>
-        <Brand />
-        <p>Pelaporan Informasi Tugas dan Aktivitas</p>
-        <h2>{signup ? "Daftar akun" : "Masuk ke PELITA"}</h2>
-        <label>
-          Email
-          <input required name="email" type="email" autoComplete="email" />
-        </label>
-        <label>
-          Kata sandi
-          <input
-            required
-            name="password"
-            type="password"
-            minLength={6}
-            autoComplete={signup ? "new-password" : "current-password"}
-          />
-        </label>
-        {notice && <p role="status">{notice}</p>}
-        <button className="primary" disabled={busy}>
-          {signup ? "Daftar" : "Masuk"}
-          <ArrowRight />
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setSignup(!signup);
-            setNotice("");
-          }}
-        >
-          {signup ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}
-        </button>
-      </form>
-    </main>
   );
 }
 
@@ -702,32 +634,36 @@ function App() {
   const [user, setUser] = useState(undefined);
   useEffect(() => {
     if (!cloud) return;
-    const { data } = cloud.auth.onAuthStateChange((_, session) =>
-      setUser(session?.user ?? null),
-    );
+    const { data } = cloud.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT")
+        history.replaceState(null, "", import.meta.env.BASE_URL);
+      setUser(session?.user ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   if (import.meta.env.MODE === "demo") return <Demo />;
   if (cloud && user === undefined) return <p>Memuat akun…</p>;
-  if (cloud && !user) return <Login />;
+  if (cloud && !user) return <Login Brand={Brand} />;
   if (!user) return <Dashboard />;
   return (
     <Gate key={user.id} user={user}>
-      {(profile, setProfile) =>
-        profile.role === "pemagang" ? (
-          <Dashboard
-            userId={user.id}
-            email={user.email}
-            {...{ profile, setProfile }}
-          />
-        ) : (
-          <Staff
-            key={profile.role}
-            email={user.email}
-            {...{ profile, setProfile, Brand }}
-          />
-        )
-      }
+      {(profile, setProfile) => (
+        <PortalGate Brand={Brand} role={profile.role}>
+          {profile.role === "pemagang" ? (
+            <Dashboard
+              userId={user.id}
+              email={user.email}
+              {...{ profile, setProfile }}
+            />
+          ) : (
+            <Staff
+              key={profile.role}
+              email={user.email}
+              {...{ profile, setProfile, Brand }}
+            />
+          )}
+        </PortalGate>
+      )}
     </Gate>
   );
 }

@@ -1,0 +1,243 @@
+.welcome {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(20px, 4vw, 56px);
+  background: #f1f7f3;
+}
+.welcomePanel {
+  width: min(100%, 980px);
+  min-width: 0;
+  min-height: 570px;
+  display: grid;
+  grid-template-columns: 45% 55%;
+  background: white;
+  border: 1px solid #dce9e1;
+  border-radius: 30px;
+  overflow: hidden;
+  box-shadow: 0 18px 60px -30px #184b393b;
+}
+.welcomeArt {
+  padding: 48px 10% 310px;
+  background:
+    linear-gradient(#ddf2e9 0%, #ddf2e9 4%, transparent 34%) bottom / 100% 315px
+      no-repeat,
+    url("/campus.svg") right bottom / auto 315px no-repeat,
+    #ddf2e9;
+}
+.welcomeArt p {
+  font-size: clamp(1.95rem, 3.15vw, 2.55rem);
+  letter-spacing: -0.054em;
+  line-height: 1.2;
+  font-weight: 760;
+  color: #104d40;
+  margin-top: 40px;
+  max-width: 10.5em;
+}
+.welcomeBody {
+  align-self: center;
+  padding: 44px clamp(32px, 4.3vw, 64px);
+  min-width: 0;
+}
+.welcomeBody h1 {
+  line-height: 1.2;
+  font-size: clamp(1.7rem, 2.45vw, 2.1rem);
+}
+.welcomeBody p {
+  color: #526b62;
+  margin-top: 10px;
+  font-size: 0.97rem;
+}
+.welcomeBody a {
+  color: var(--green);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.portalOptions {
+  display: grid;
+  gap: 14px;
+  margin: 32px 0;
+}
+.portalOption {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-decoration: none;
+  border: 1px solid #d4e3db;
+  border-radius: 17px;
+  padding: 20px 18px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.portalOption:hover,
+.portalOption:focus-visible {
+  background: #f4faf7;
+  border-color: var(--green);
+}
+.portalOption strong {
+  color: #163d33;
+  font-size: 1.09rem;
+  letter-spacing: -0.025em;
+}
+.portalOption small {
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-top: 4px;
+  font-weight: 500;
+  color: #546b63;
+}
+.portalOption > svg {
+  margin-left: auto;
+}
+.portalIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: #dcf3e9;
+  border-radius: 14px;
+}
+.portalIcon.admin {
+  background: #fff2d3;
+  color: #945609;
+}
+.portalIcon svg {
+  width: 26px;
+  height: 26px;
+}
+.welcomeSwitch a {
+  display: inline-block;
+}
+.welcomeBody .welcomeSwitch {
+  font-size: 0.88rem;
+  text-align: center;
+  margin-top: 26px;
+}
+.portalBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 24px;
+  min-height: 36px;
+  text-decoration: none;
+  font-size: 0.91rem;
+}
+.portalBack:hover {
+  text-decoration: underline;
+}
+.welcomeBody label {
+  margin: 18px 0 7px;
+}
+.welcomeBody input {
+  min-height: 48px;
+  font-size: 16px;
+}
+.portalPassword {
+  position: relative;
+}
+.portalPassword input {
+  padding-right: 50px;
+}
+.portalPassword button {
+  position: absolute;
+  inset: 3px 3px 3px auto;
+  padding: 0 12px;
+}
+.welcomeBody .primary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  margin-top: 24px;
+  color: white;
+}
+.welcomeBody .danger {
+  margin: 14px auto 0;
+}
+.welcomeBody [role="status"] {
+  font-size: 0.9rem;
+  color: #684310;
+}
+@media (max-width: 830px) {
+  .welcome {
+    padding: 18px;
+  }
+  .welcomePanel {
+    max-width: 480px;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    border-radius: 24px;
+  }
+  .welcomeArt {
+    padding: 25px 7%;
+    min-height: 162px;
+    background:
+      linear-gradient(90deg, #ddf2e9 115px, #ddf2e9e6 170px, transparent 233px),
+      url("/campus.svg") right clamp(-44px, calc(40vw - 172px), 0px) bottom /
+        auto 100% no-repeat,
+      #ddf2e9;
+  }
+  .welcomeArt p {
+    margin-top: 13px;
+    font-size: 1.06rem;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+  }
+  .welcomeArt .brand {
+    font-size: 1.22rem;
+  }
+  .welcomeArt img {
+    width: 35px;
+  }
+  .welcomeBody {
+    padding: 30px 6.5% 34px;
+  }
+  .portalOption {
+    gap: 10px;
+    padding: 15px 11px;
+  }
+  .portalIcon {
+    width: 39px;
+    height: 42px;
+    border-radius: 11px;
+  }
+  .portalIcon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .portalOption strong {
+    font-size: 1rem;
+  }
+  .portalOption small {
+    font-size: 0.81rem;
+  }
+  .portalOption > svg {
+    width: 16px;
+  }
+  .portalOptions {
+    margin: 23px 0;
+  }
+  .portalBack {
+    margin: -9px 0 13px;
+  }
+}
+@media (max-width: 370px) {
+  .welcome {
+    padding: 9px;
+  }
+  .welcomeBody {
+    padding: 24px 16px;
+  }
+  .portalOption {
+    padding: 14px 9px;
+    gap: 8px;
+  }
+  .portalOption strong {
+    font-size: 0.94rem;
+  }
+}
